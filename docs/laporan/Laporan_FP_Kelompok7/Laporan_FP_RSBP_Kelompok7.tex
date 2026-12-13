@@ -1,0 +1,292 @@
+\documentclass[12pt]{article}
+\author{Kelompok 7}
+\date{}
+\usepackage[a4paper,top=25mm,bottom=25mm,left=30mm,right=25mm]{geometry}
+\usepackage[bahasa]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{fancyhdr,graphicx,float,longtable,array,booktabs,ragged2e,indentfirst,titlesec,xcolor,listings,tabularx,upquote}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\setlength{\emergencystretch}{3em}
+\graphicspath{{images/}}
+\setlength{\parindent}{2em}\setlength{\parskip}{0.45em}\justifying
+\titlespacing*{\subsection}{0pt}{1.5ex plus .5ex minus .5ex}{.8ex}
+\pagestyle{fancy}\setlength{\headheight}{15pt}\fancyhf{}\chead{Laporan Final Project RSBP 2026 -- Kelompok 7}\cfoot{\thepage}
+\definecolor{querybg}{RGB}{246,247,249}
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,breakatwhitespace=false,columns=fullflexible,keepspaces=true,showstringspaces=false,frame=single,rulecolor=\color{black!25},backgroundcolor=\color{querybg},xleftmargin=3pt,xrightmargin=3pt,aboveskip=10pt,belowskip=10pt,captionpos=b,language={}}
+
+% Penanda bagian yang belum diisi. Cari "TODO" sebelum dikumpulkan.
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+% \gambar{file}{lebar (0-1)}{keterangan}: kalau file belum ada di images/, tampil kotak penanda.
+\newcommand{\gambar}[3]{\begin{figure}[H]\centering\IfFileExists{images/#1}{\fbox{\includegraphics[width=#2\linewidth,height=0.78\textheight,keepaspectratio]{#1}}}{\fbox{\parbox[c][4cm][c]{0.8\linewidth}{\centering\textcolor{red}{\textit{[Gambar belum ada: images/#1]}}}}}\caption{#3}\end{figure}}
+
+\begin{document}
+\begin{titlepage}\begin{center}\vspace*{1cm}
+{\LARGE\textbf{Laporan Final Project}}\\[.3cm]
+{\Large\textbf{Representasi Sistem Berbasis Pengetahuan (RSBP) 2026}}\\[1cm]
+{\large\textbf{EduGraph Jatim: Sistem Pendukung Analisis Prioritas Pemerataan Layanan Pendidikan SMA dan SMK di Provinsi Jawa Timur Berbasis Knowledge Graph}}\\[1cm]
+\includegraphics[width=0.42\textwidth]{logo_its.png}\\[1cm]
+{\large\textbf{Kelompok 7}}\\[.4cm]
+\begin{tabular}{ll}
+Callista Fidelya Roba Gultom & 5025241086\\
+Jeihan Shawmy Prasetya & 5025241132\\
+Angela Vania Sugiyono & 5025241226\\
+Nabilah Bunga Sulistia & 5025241073\\
+\end{tabular}
+\vfill{\large Departemen Informatika}\\[.2cm]
+{\large Institut Teknologi Sepuluh Nopember}\\[.5cm]
+{\large 2026}\end{center}\end{titlepage}
+\clearpage\tableofcontents\clearpage
+
+% =====================================================================
+\section{Pendahuluan}
+\subsection{Latar Belakang}
+Pendidikan adalah hak setiap warga negara~\cite{uud}, tetapi hak itu baru terasa apabila layanan sekolah tersedia secara memadai di daerah tempat murid tinggal. Jawa Timur memiliki 3.683 SMA dan SMK dengan sekitar 1,36 juta murid di 38 kabupaten/kota~\cite{geoportal}.
+
+Kondisi antardaerah tidak cukup dibaca dari jumlah sekolah. Rata-rata satu SMA di Kabupaten Kediri menampung 653 murid, sedangkan di Kabupaten Sampang hanya 153 murid~\cite{geoportal}. Penelitian terdahulu juga menunjukkan pentingnya melihat sebaran lokasi~\cite{muhaimin} dan mutu sekolah~\cite{pizzol}.
+
+Sementara itu, data yang dibutuhkan masih tersebar di BPS, Kemendikdasmen, dan Dapodik. Akibatnya data terpisah-pisah, asal angka sulit dicek, dan jumlah sekolah saja tidak cukup untuk menilai pemerataan. \textit{Knowledge graph}, yang sudah banyak diterapkan di bidang pendidikan~\cite{qu}, dapat menghubungkan data tersebut sehingga setiap angka bisa ditelusuri asalnya.
+
+\subsection{Tujuan}
+\begin{enumerate}
+\item Menyatukan data pendidikan dalam satu \textit{knowledge graph}.
+\item Membandingkan beban layanan SMA dan SMK antarwilayah.
+\item Menandai wilayah prioritas beserta alasannya.
+\item Memperlihatkan sebaran mutu dan status sekolah.
+\item Menyajikan hasil yang sumbernya dapat ditelusuri.
+\end{enumerate}
+SMA dan SMK dianalisis terpisah. Hasilnya adalah daftar wilayah untuk dicek lebih lanjut, bukan keputusan resmi. Pengguna utamanya adalah perencana di Dinas Pendidikan Provinsi Jawa Timur. Cakupan: 38 kabupaten/kota, 3.683 SMA/SMK, sekitar 1,36 juta murid, tahun ajaran 2025/2026.
+
+\subsection{Studi Kasus dan Sumber Data}
+Studi kasus berasal dari domain layanan publik pendidikan, dengan data riil dari sumber resmi:
+\begin{itemize}
+\item \textbf{GeoPortal Pendidikan Jawa Timur (Dapodik)}~\cite{geoportal}, snapshot 6 Desember 2026: 3.683 SMA/SMK di 38 kabupaten/kota, berisi NPSN, status, jumlah murid, akreditasi, rapor mutu, dan koordinat.
+\item \textbf{Data Induk PTK Kemendikdasmen}~\cite{ptk}, pembaruan 7 Desember 2026: jumlah guru per satuan pendidikan beserta status negeri/swasta. Total yang dipakai: 34.878 guru SMA dan 50.622 guru SMK.
+\item \textbf{BPS Provinsi Jawa Timur}~\cite{bpspenduduk}: jumlah penduduk per kabupaten/kota tahun 2026 (proyeksi), untuk kueri 02.
+\end{itemize}
+Setiap profil di graph menyimpan nama sumber dan URL-nya (node \texttt{SumberData}), sehingga asal angka dapat ditelusuri.
+
+% =====================================================================
+\section{Data Kelompok dan Pembagian Tugas}
+\begin{table}[H]\centering\caption{Anggota Kelompok 7, peran, dan klaster kueri vital}
+\begin{tabularx}{\linewidth}{lllX}\toprule
+\textbf{Nama} & \textbf{NRP} & \textbf{Klaster} & \textbf{Peran}\\\midrule
+Nabilah Bunga Sulistia & 5025241073 & A (Q1--Q2) & Web: membangun dashboard, peta, dan grafik dengan Flask\\
+Jeihan Shawmy Prasetya & 5025241132 & B (Q3--Q4) & Graph: merancang node dan relasi, lalu memuatnya ke Neo4j\\
+Angela Vania Sugiyono & 5025241226 & C (Q5--Q6) & Analisis: menyusun kueri Cypher dan aturan prioritas\\
+Callista Fidelya Roba Gultom & 5025241086 & D (Q7--Q8) & Data: mengumpulkan data BPS dan Dapodik, lalu memeriksanya\\
+\bottomrule\end{tabularx}\end{table}
+
+% =====================================================================
+\section{Deskripsi Sistem}
+\subsection{Gambaran Umum}
+EduGraph Jatim adalah aplikasi web berbasis Flask yang membaca data dari Neo4j melalui Neo4j Python Driver dan menampilkan hasil kueri Cypher. Bila Neo4j tidak terhubung, aplikasi menghitung hasil yang sama dengan Pandas agar tetap dapat dipakai.
+
+\subsection{Cara Kerja}
+\begin{enumerate}
+\item Kumpulkan data dari GeoPortal (Dapodik) dan Data Induk PTK.
+\item Bersihkan dengan Pandas dan seragamkan nama wilayah (\path{scripts/build_profil_layanan.py}).
+\item Muat ke Neo4j sebagai node dan relasi (76 profil layanan dan 3.683 sekolah).
+\item Hitung murid per sekolah dan murid per guru, lalu bandingkan dengan rata-rata provinsi.
+\item Simpan kategori (Prioritas tinjauan / Perlu ditinjau / Pemantauan) dan alasannya sebagai node \texttt{HasilAnalisis}.
+\item Tampilkan di web: peringkat, peta, grafik, dan hasil kueri vital.
+\end{enumerate}
+
+\subsection{Rancangan Fitur}
+\begin{itemize}
+\item \textbf{Dashboard}: ringkasan per jenjang, filter jenjang/status/wilayah, peringkat wilayah, selisih terhadap rata-rata provinsi, perbandingan dua wilayah, dan ekspor CSV.
+\item \textbf{Peta sekolah}: peta Leaflet dengan 3.683 titik SMA/SMK, cluster marker, filter, pencarian, dan popup atribut sekolah.
+\item \textbf{Kueri vital}: pertanyaan kebijakan (dua per anggota) yang dijalankan sebagai Cypher pada Neo4j.
+\item \textbf{Skema knowledge graph}: daftar label, relasi, dan jumlah node/relasi aktual.
+\item \textbf{Studio kebijakan dan policy brief}: simulasi dan ringkasan kebijakan.
+\item \todo{Tambahkan atau sesuaikan fitur dengan versi akhir web (Nabilah).}
+\end{itemize}
+
+\subsection{Teknologi}
+Python, Flask, Jinja2, HTML/CSS/Bootstrap, Chart.js, Leaflet, Pandas, Neo4j (Cypher, Neo4j Python Driver).
+
+\gambar{web-beranda.png}{0.95}{Halaman utama EduGraph Jatim: pencarian wilayah dan jenjang, serta ringkasan provinsi (38 kab/kota, 3.683 sekolah, 1.355.055 murid)}
+\gambar{web-dashboard.png}{0.95}{Dashboard jenjang SMA: filter jenjang, status, indikator, dan wilayah, kartu ringkasan, serta perbandingan SMA dan SMK}
+
+% =====================================================================
+\section{Kajian Tren}
+\begin{table}[H]\centering\small\caption{Kajian tren penelitian terkait (paper terbit tahun 2020 atau sesudahnya)}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.6cm}YY}\toprule
+\textbf{Jurnal/Seminar dan Link Paper} & \textbf{Novelty} & \textbf{Keterkaitan dengan Aplikasi (diterapkan/dimodifikasi/pembeda)}\\\midrule
+Muhaimin dkk. (2022). The spatial justice of school distribution in Jakarta. \textit{Heliyon} 8(11). \url{https://doi.org/10.1016/j.heliyon.2022.e11369} & Mengukur akses jalan kaki ke sekolah dengan metode radius vs jaringan jalan. & \textbf{Pembeda}: kami mengukur beban murid per wilayah, bukan jarak ke sekolah.\\\midrule
+Bakari \& Sidik (2025). Spatial Inequality and Accessibility of Senior High School Education in Bonebolango Regency. \textit{Scaffolding} 7(2). \url{https://ejournal.insuriponorogo.ac.id/index.php/scaffolding/article/view/7526} & Menggabungkan data sekolah dan BPS untuk menghitung daya tampung dan menentukan wilayah prioritas. & \textbf{Dimodifikasi}: ide prioritas berbasis daya tampung kami pakai untuk 38 kab/kota dan disimpan sebagai graph.\\\midrule
+Albreiki dkk. (2024). Clustering-based knowledge graphs and entity-relation representation improves the detection of at risk students. \textit{Educ. Inf. Technol.} 29. \url{https://doi.org/10.1007/s10639-023-11938-8} & Knowledge graph di Neo4j dan clustering untuk menandai mahasiswa yang berisiko gagal. & \textbf{Dimodifikasi}: pola graph dan klasifikasi kami terapkan ke wilayah, dengan aturan yang mudah dijelaskan.\\\midrule
+Serderidis dkk. (2024). d2kg: An integrated ontology for knowledge graph-based representation of government decisions and acts. \textit{Semantic Web} 15. \url{https://doi.org/10.3233/SW-243535} & Data keputusan pemerintah disusun sebagai knowledge graph yang bisa ditelusuri. & \textbf{Diterapkan}: setiap angka di graph kami terhubung ke sumber dan tahun ajarannya.\\\midrule
+Umri dkk. (2025). EduSearch: Web Pencarian Cerdas Berbasis Semantik untuk Mencari Data Seluruh Sekolah Formal di Kota Medan. \textit{J. Minfo Polgan} 13(2). \url{https://jurnal.polgan.ac.id/index.php/jmp/article/view/14597} & Web semantik (RDF/OWL, SPARQL) untuk mencari data sekolah Dapodik di Medan. & \textbf{Pembeda}: kami menganalisis pemerataan layanan se-provinsi, bukan mesin pencari sekolah.\\
+\bottomrule\end{tabularx}\end{table}
+
+% =====================================================================
+\section{Kerangka Graph Database}
+\subsection{Label dan Hierarki}
+\begin{table}[H]\centering\caption{Label node dan hierarkinya}
+\begin{tabularx}{\linewidth}{lX}\toprule
+\textbf{Label induk} & \textbf{Hierarki dan atribut utama}\\\midrule
+Wilayah & WilayahAdministratif $>$ Provinsi / KabupatenKota; \texttt{kode}, \texttt{nama}\\
+Jenjang & SatuanPendidikan $>$ PendidikanMenengah $>$ SMA / SMK; \texttt{kode}, \texttt{nama}\\
+PeriodeData & PeriodePendidikan; \texttt{periode}\\
+SumberData & SumberGeoPortal / SumberDataIndukPTK; \texttt{nama}, \texttt{url}, \texttt{tanggalAkses}, \texttt{statusVerifikasi}\\
+ProfilLayanan & ProfilLayananSMA / ProfilLayananSMK; jumlah sekolah, guru, dan murid negeri/swasta/total, \texttt{sumber}, \texttt{urlSumber}\\
+Indikator & RasioMuridPerSekolah / RasioMuridPerGuru; \texttt{nilai}, \texttt{rumus}, \texttt{satuan}\\
+HasilAnalisis & PrioritasTinjauan / PerluDitinjau / Pemantauan; \texttt{kategori}, \texttt{indikatorPemicu}, nilai rasio dan nilai acuan, \texttt{waktuAnalisis}\\
+Sekolah & SekolahSMA / SekolahSMK; \texttt{npsn}, \texttt{nama}, \texttt{status}, \texttt{akreditasi}, \texttt{mutu}, \texttt{bintang}, \texttt{murid}\\
+Koordinat & \texttt{latitude}, \texttt{longitude}, \texttt{tanggalPembaruan}\\
+\bottomrule\end{tabularx}\end{table}
+
+\subsection{Relasi}
+\begin{table}[H]\centering\caption{Jenis relasi}
+\begin{tabularx}{\linewidth}{lX}\toprule
+\textbf{Relasi} & \textbf{Pola}\\\midrule
+BAGIAN\_DARI & (KabupatenKota)$\rightarrow$(Provinsi)\\
+MEMILIKI\_PROFIL & (KabupatenKota)$\rightarrow$(ProfilLayanan)\\
+UNTUK\_JENJANG & (ProfilLayanan)$\rightarrow$(Jenjang)\\
+UNTUK\_PERIODE & (ProfilLayanan)$\rightarrow$(PeriodeData)\\
+SUMBER\_DARI & (ProfilLayanan)$\rightarrow$(SumberData)\\
+MEMILIKI\_INDIKATOR & (ProfilLayanan)$\rightarrow$(Indikator)\\
+DIKLASIFIKASIKAN\_SEBAGAI & (ProfilLayanan)$\rightarrow$(HasilAnalisis)\\
+MELIPUTI\_WILAYAH & (SumberData)$\rightarrow$(KabupatenKota)\\
+MEREPRESENTASIKAN\_PERIODE & (SumberData)$\rightarrow$(PeriodeData)\\
+BERADA\_DI & (Sekolah)$\rightarrow$(KabupatenKota)\\
+BERJENJANG & (Sekolah)$\rightarrow$(Jenjang)\\
+MEMILIKI\_KOORDINAT & (Sekolah)$\rightarrow$(Koordinat)\\
+\bottomrule\end{tabularx}\end{table}
+
+\subsection{Pemenuhan Ketentuan}
+\begin{table}[H]\centering\caption{Ukuran graph di Neo4j dibandingkan dengan ketentuan tugas}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.9cm}>{\raggedright\arraybackslash}p{3.9cm}Y}\toprule
+\textbf{Ketentuan} & \textbf{Syarat} & \textbf{Realisasi}\\\midrule
+Label node & $\geq$ 8, ada hierarki $\geq$ 2 tingkat & 28 label, hierarki 3 tingkat (misalnya \texttt{Wilayah} $\rightarrow$ \texttt{WilayahAdministratif} $\rightarrow$ \texttt{KabupatenKota})\\
+Jenis relasi & $\geq$ 8 & 12\\
+Jenis atribut & $\geq$ 10 & 41 property key\\
+Node & $\geq$ 80 & 7.714\\
+Relasi antar-instance & $\geq$ 100 & 11.697\\
+\bottomrule\end{tabularx}\end{table}
+\lstinputlisting[caption={Cypher penghitung jumlah node dan relasi}]{cypher/hitung_graph.cypher}
+\gambar{neo4j-skema.png}{0.95}{Skema graph di Neo4j (\texttt{CALL db.schema.visualization()})}
+
+\subsection{Perubahan dari Rancangan Progres Awal}
+\begin{table}[H]\centering\small\caption{Perbedaan rancangan pada PPT progres awal (minggu 14) dengan implementasi akhir}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3cm}YY}\toprule
+\textbf{Bagian} & \textbf{Rancangan awal} & \textbf{Implementasi dan alasan}\\\midrule
+Sumber jumlah sekolah, guru, murid & BPS (SumberBPS\_SMA / SumberBPS\_SMK) & Sekolah dan murid dari GeoPortal (Dapodik); guru negeri/swasta dari Data Induk PTK, karena tersedia per sekolah dan per status. Label: \texttt{SumberGeoPortal} / \texttt{SumberDataIndukPTK}\\
+Periode & \texttt{PeriodePendidikan $>$ TahunAjaran} (\texttt{tahunAjaran}, \texttt{semester}) & \texttt{PeriodePendidikan:}\allowbreak\texttt{PeriodeData} dengan properti \texttt{periode} = 2025/2026\\
+\todo{Relasi node Sekolah} & \texttt{BERLOKASI\_DI}, \texttt{BERJENJANG}, \texttt{TERAKREDITASI}$\rightarrow$Akreditasi, \texttt{MEMILIKI\_MUTU}$\rightarrow$KategoriMutu & \todo{Saat ini: \texttt{BERADA\_DI}, \texttt{BERJENJANG}, \texttt{MEMILIKI\_KOORDINAT}; akreditasi dan mutu disimpan sebagai properti. Putuskan apakah disamakan dengan rancangan.}\\
+Koordinat & \texttt{KoordinatTerverifikasi} & \texttt{Koordinat} (titik GeoPortal, belum diverifikasi silang)\\
+Ukuran graph & $\pm$3.800 node, $\pm$4.000 relasi, 13 jenis relasi & 7.714 node, 11.697 relasi, 12 jenis relasi (node \texttt{Koordinat} menambah 3.683 node)\\
+Penalaran & Aturan IF--THEN; rencana tambahan algoritma graph GDS & Aturan IF--THEN diimplementasikan (\texttt{CLASSIFY\_CYPHER}). \todo{GDS: dikerjakan atau dihapus dari rencana}\\
+\bottomrule\end{tabularx}\end{table}
+
+% =====================================================================
+\section{Penalaran: Aturan Prioritas Tinjauan}
+Kelompok menggunakan \textbf{penalaran berbasis aturan} yang dijalankan sebagai Cypher saat data diimpor. Untuk setiap jenjang dan periode, aturan menghitung rasio acuan provinsi tertimbang (total murid dibagi total sekolah, dan total murid dibagi total guru), lalu membandingkan rasio setiap kabupaten/kota dengan acuan tersebut:
+\begin{itemize}
+\item kedua rasio di atas acuan $\Rightarrow$ \textbf{Prioritas tinjauan};
+\item salah satu rasio di atas acuan $\Rightarrow$ \textbf{Perlu ditinjau};
+\item tidak ada rasio di atas acuan $\Rightarrow$ \textbf{Pemantauan}.
+\end{itemize}
+{\sloppy Hasilnya disimpan sebagai node \texttt{HasilAnalisis} dengan label kategori (\texttt{PrioritasTinjauan}, \texttt{PerluDitinjau}, \texttt{Pemantauan}) beserta indikator pemicu dan nilai acuannya. Pengetahuan baru ini tidak ada di data mentah dan dipakai kembali oleh kueri lain. Rata-rata provinsi adalah pembanding analitis, bukan standar resmi pemerintah.
+\lstinputlisting[basicstyle=\ttfamily\scriptsize,caption={Cypher aturan penalaran prioritas (\texttt{CLASSIFY\_CYPHER})}]{cypher/penalaran_aturan_prioritas.cypher}
+\gambar{neo4j-graph-q05.png}{0.85}{Hasil penalaran di Neo4j: 23 rantai KabupatenKota $\rightarrow$ ProfilLayananSMA $\rightarrow$ HasilAnalisis berlabel PrioritasTinjauan}\par}
+
+% =====================================================================
+\section{Kueri Vital per Anggota}
+Setiap anggota menyusun dua kueri vital yang menjawab satu pertanyaan kebijakan dan menghasilkan pengetahuan yang tidak terlihat langsung dari data mentah. Semua kueri dijalankan pada Neo4j dan ditampilkan di halaman \texttt{/kueri} aplikasi.
+
+% ---------------------------------------------------------------------
+\subsection{Nabilah Bunga Sulistia (Klaster A)}
+\subsubsection{Q1: Murid per sekolah tertinggi dibanding rata-rata provinsi}
+\textbf{Pertanyaan:} Kabupaten/kota mana yang rata-rata murid per sekolahnya paling tinggi dibanding rata-rata provinsi?\\
+\textbf{Insight:} menemukan wilayah dengan sekolah paling padat.
+\todo{Kueri belum final. Cypher, penjelasan, dan screenshot hasil web ditambahkan setelah kueri selesai.}
+
+\subsubsection{Q2: Murid SMA+SMK per 1.000 penduduk}
+\textbf{Pertanyaan:} Wilayah mana yang jumlah murid SMA+SMK per 1.000 penduduknya paling rendah?\\
+\textbf{Insight:} menemukan wilayah yang daya tampungnya mungkin kurang.
+\todo{Kueri belum final. Cypher, penjelasan, dan screenshot hasil web ditambahkan setelah kueri selesai.}
+
+% ---------------------------------------------------------------------
+\subsection{Jeihan Shawmy Prasetya (Klaster B)}
+\subsubsection{Q3: Murid per guru tertinggi}
+\textbf{Pertanyaan:} Wilayah mana yang satu gurunya menangani murid paling banyak?\\
+\textbf{Insight:} menemukan wilayah yang kekurangan guru.
+\todo{Kueri belum final. Cypher, penjelasan, dan screenshot hasil web ditambahkan setelah kueri selesai.}
+
+\subsubsection{Q4: Perbandingan murid SMK : SMA}
+\textbf{Pertanyaan:} Wilayah mana yang perbandingan murid SMK : SMA-nya paling berbeda dari rata-rata provinsi?\\
+\textbf{Insight:} melihat wilayah yang perlu penyesuaian jumlah SMK.
+\todo{Kueri belum final. Cypher, penjelasan, dan screenshot hasil web ditambahkan setelah kueri selesai.}
+
+% ---------------------------------------------------------------------
+\subsection{Angela Vania Sugiyono (Klaster C)}
+\subsubsection{Q5: Penalaran kapasitas (Prioritas tinjauan dan pemicunya)}
+\textbf{Pertanyaan:} Wilayah mana yang masuk kategori Prioritas tinjauan, dan ukuran apa pemicunya?\\
+\textbf{Insight:} daftar wilayah yang paling perlu dicek, beserta alasannya.
+
+Data mentah hanya berisi jumlah sekolah, guru, dan murid per wilayah. Kueri ini menghitung rasio acuan provinsi tertimbang, membandingkan kedua rasio setiap wilayah dengan acuan, lalu menerapkan aturan kategori yang sama dengan bagian penalaran. Kolom \texttt{alasan} menyebutkan indikator pemicunya.
+\lstinputlisting[basicstyle=\ttfamily\scriptsize,caption={Cypher Q5 (parameter \texttt{\$level} = 'SMA', \texttt{\$period} = '2025/2026')}]{cypher/q05_angela.cypher}
+\begin{enumerate}
+\item \texttt{collect(p)} dan \texttt{sum(...)} mengumpulkan semua profil jenjang tersebut dan menjumlahkan murid, sekolah, dan guru tingkat provinsi.
+\item Acuan = total murid / total sekolah (atau total guru). Rata-rata ini tertimbang, sehingga wilayah besar tidak disamakan dengan wilayah kecil.
+\item \texttt{UNWIND} membuka kembali setiap profil dan menelusuri relasi \texttt{MEMILIKI\_PROFIL} ke wilayahnya.
+\item \texttt{CASE} menerapkan aturan kategori dan menuliskan alasan pemicunya.
+\end{enumerate}
+Untuk SMA tahun ajaran 2025/2026, acuan provinsi adalah 366,0 murid/sekolah dan 15,8 murid/guru.
+\gambar{kueri-05.png}{0.9}{Hasil Q5 di web aplikasi (label ``Neo4j $\cdot$ Cypher'')}
+
+\subsubsection{Q6: Murid di sekolah mutu rendah}
+\textbf{Pertanyaan:} Wilayah mana yang paling banyak muridnya di sekolah mutu rendah (Bintang 1--2) atau akreditasi C/belum?\\
+\textbf{Insight:} wilayah yang perlu pembinaan mutu sekolah.
+
+Kueri menelusuri relasi \texttt{(:Sekolah)-[:BERADA\_DI]->(:KabupatenKota)} untuk 3.683 sekolah, menandai setiap sekolah sebagai mutu rendah jika rapor mutunya Bintang 1--2 (Waspada/Perlu Penguatan) atau akreditasinya C, Belum Terakreditasi, atau Tidak Terakreditasi, lalu mengagregasikan jumlah sekolah, murid terdampak, dan porsinya per wilayah.
+\lstinputlisting[caption={Cypher Q6 (tanpa parameter)}]{cypher/q06_angela.cypher}
+Hasilnya, Kota Surabaya memiliki murid terdampak terbanyak (21.398 murid; 19,0\%), sedangkan Kabupaten Sampang memiliki porsi tertinggi (36,4\% murid berada di sekolah mutu rendah). Wilayah dengan jumlah terdampak terbanyak tidak sama dengan wilayah yang porsinya paling besar, sehingga kedua ukuran perlu dibaca bersama.
+\gambar{kueri-06.png}{0.95}{Hasil Q6 di web aplikasi (label ``Neo4j $\cdot$ Cypher'')}
+\gambar{neo4j-q06-tabel.png}{0.95}{Q6 dijalankan langsung di Neo4j (10 wilayah teratas; persentase dibulatkan untuk tampilan)}
+\gambar{neo4j-graph-q06-sampang.png}{0.75}{Graph 33 SekolahSMA bermutu rendah di Kabupaten Sampang (node tengah, kode 3527) melalui relasi \texttt{BERADA\_DI}; label node adalah akreditasi}
+
+% ---------------------------------------------------------------------
+\subsection{Callista Fidelya Roba Gultom (Klaster D)}
+\subsubsection{Q7: Ketergantungan pada sekolah swasta dan mutunya}
+\textbf{Pertanyaan:} Wilayah mana yang paling bergantung pada sekolah swasta, dan bagaimana mutu sekolah swastanya?\\
+\textbf{Insight:} wilayah yang kekurangan sekolah negeri.
+\todo{Kueri belum final. Cypher, penjelasan, dan screenshot hasil web ditambahkan setelah kueri selesai.}
+
+\subsubsection{Q8: Sekolah negeri terpadat di wilayah Prioritas tinjauan}
+\textbf{Pertanyaan:} Di wilayah Prioritas tinjauan, SMA/SMK negeri mana yang muridnya paling banyak?\\
+\textbf{Insight:} sekolah yang paling perlu tambahan kelas atau guru.
+\todo{Kueri belum final. Cypher, penjelasan, dan screenshot hasil web ditambahkan setelah kueri selesai.}
+
+% =====================================================================
+\section{Lampiran: Kode Sumber, Dump Graph, dan Cara Menjalankan}
+\begin{itemize}
+\item Repositori GitHub (kode sumber dan README): \url{https://github.com/nabilahbunga26/FinalProjectRSBPKelompok7}
+\item Link Google Drive (kode sumber, dump/skrip graph Neo4j, README): \todo{isi link Drive}
+\item Cara menjalankan aplikasi, deklarasi penggunaan AI, dan daftar sumber data tercantum di \texttt{README.md} pada kode sumber.
+\item Graph dapat dibangun ulang dengan \texttt{python} \path{scripts/build_profil_layanan.py} lalu perintah impor di README (76 profil dan 3.683 sekolah).
+\end{itemize}
+
+\section{Kesimpulan}
+\todo{Ringkas temuan utama setiap kueri dan manfaat knowledge graph untuk kebijakan pemerataan.}
+
+\begin{thebibliography}{99}
+\addcontentsline{toc}{section}{Daftar Pustaka}
+\bibitem{uud} Undang-Undang Dasar Negara Republik Indonesia Tahun 1945, Pasal 31 ayat (1).
+\bibitem{geoportal} GeoPortal Pendidikan Jawa Timur (Dapodik). Data titik SMA/SMK, diolah kelompok, diakses 6 Desember 2026. \url{https://dapodikjatim.online/gis/data/pendidikan_PT.geojson}
+\bibitem{ptk} Kementerian Pendidikan Dasar dan Menengah. Data Induk PTK per wilayah dan per satuan pendidikan, Provinsi Jawa Timur, pembaruan 7 Desember 2026. \url{https://data.kemendikdasmen.go.id/data-induk/ptk/050000/jumlah-per-wilayah}
+\bibitem{bpspenduduk} BPS Provinsi Jawa Timur. Jumlah Penduduk, Laju Pertumbuhan Penduduk, Distribusi Persentase Penduduk, Kepadatan Penduduk, Rasio Jenis Kelamin Penduduk Menurut Kabupaten/Kota di Provinsi Jawa Timur, 2026. Diakses 13 Desember 2026. \url{https://jatim.bps.go.id/id/statistics-table/3/V1ZSbFRUY3lTbFpEYTNsVWNGcDZjek53YkhsNFFUMDkjMw%3D%3D/penduduk}
+\bibitem{muhaimin} Muhaimin dkk. (2022). The spatial justice of school distribution in Jakarta. \textit{Heliyon}, 8(11). \url{https://doi.org/10.1016/j.heliyon.2022.e11369}
+\bibitem{pizzol} Pizzol, B., Giannotti, M., \& Tomasiello, D.~B. (2021). Qualifying accessibility to education to investigate spatial equity. \textit{Journal of Transport Geography}, 96, 103199. \url{https://doi.org/10.1016/j.jtrangeo.2021.103199}
+\bibitem{qu} Qu, K., dkk. (2024). A Survey of Knowledge Graph Approaches and Applications in Education. \textit{Electronics}, 13(13), 2537. \url{https://doi.org/10.3390/electronics13132537}
+\bibitem{bakari} Bakari \& Sidik (2025). Spatial Inequality and Accessibility of Senior High School Education in Bonebolango Regency. \textit{Scaffolding}, 7(2). \url{https://ejournal.insuriponorogo.ac.id/index.php/scaffolding/article/view/7526}
+\bibitem{albreiki} Albreiki dkk. (2024). Clustering-based knowledge graphs and entity-relation representation improves the detection of at risk students. \textit{Education and Information Technologies}, 29. \url{https://doi.org/10.1007/s10639-023-11938-8}
+\bibitem{serderidis} Serderidis dkk. (2024). d2kg: An integrated ontology for knowledge graph-based representation of government decisions and acts. \textit{Semantic Web}, 15. \url{https://doi.org/10.3233/SW-243535}
+\bibitem{umri} Umri dkk. (2025). EduSearch: Web Pencarian Cerdas Berbasis Semantik untuk Mencari Data Seluruh Sekolah Formal di Kota Medan. \textit{Jurnal Minfo Polgan}, 13(2). \url{https://jurnal.polgan.ac.id/index.php/jmp/article/view/14597}
+\end{thebibliography}
+\end{document}

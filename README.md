@@ -2,15 +2,57 @@
 
 Aplikasi web sistem pendukung analisis pemerataan kapasitas SMA/SMK per kabupaten/kota. Backend menggunakan Python, Flask, Pandas, dan Jinja2; visualisasi menggunakan Chart.js; integrasi graph menggunakan Neo4j Python Driver dan Cypher.
 
+## Tentang EduGraph Jatim
+
+**Masalah.** Jawa Timur memiliki 3.683 SMA/SMK dengan sekitar 1,36 juta murid di 38 kabupaten/kota, tetapi beban layanannya tidak merata. Contohnya, rata-rata satu SMA di Kabupaten Kediri menampung 653 murid, sedangkan di Kabupaten Sampang 153 murid. Data yang dibutuhkan juga tersebar di GeoPortal/Dapodik, Kemendikdasmen, dan BPS.
+
+**Yang dilakukan aplikasi.**
+1. Menyatukan data sekolah, murid, guru, dan wilayah dalam satu *knowledge graph* Neo4j. Setiap angka terhubung ke sumber dan tahun ajarannya.
+2. Menghitung murid per sekolah dan murid per guru per wilayah, untuk SMA dan SMK secara terpisah, lalu membandingkannya dengan rata-rata provinsi.
+3. Menandai wilayah dengan aturan IF–THEN (*Prioritas tinjauan*, *Perlu ditinjau*, *Pemantauan*) beserta alasannya. Hasilnya disimpan sebagai node `HasilAnalisis`.
+4. Menjawab 8 pertanyaan kebijakan lewat kueri Cypher (dua per anggota), dan menampilkan semuanya di web: dashboard, peringkat, peta 3.683 sekolah, kueri vital, dan skema graph.
+
+**Pengguna:** perencana di Dinas Pendidikan Provinsi Jawa Timur. **Cakupan:** 38 kab/kota, TA 2025/2026. Hasilnya adalah daftar wilayah untuk dicek lebih lanjut, bukan keputusan resmi.
+
+**Alur data:** GeoPortal + Data Induk PTK (+ penduduk BPS) → `scripts/build_profil_layanan.py` (Pandas) → impor ke Neo4j → aturan penalaran → Flask (`app.py`) menjalankan Cypher dan menampilkannya. Kalau Neo4j mati, hasil dihitung ulang dengan Pandas.
+
+## Tim (Kelompok 7)
+
+| Nama | NRP | Peran |
+|---|---|---|
+| Callista Fidelya Roba Gultom | 5025241086 | Data: mengumpulkan data BPS dan Dapodik, lalu memeriksanya |
+| Jeihan Shawmy Prasetya | 5025241132 | Graph: merancang node dan relasi, lalu memuatnya ke Neo4j |
+| Angela Vania Sugiyono | 5025241226 | Analisis: menyusun kueri Cypher dan aturan prioritas |
+| Nabilah Bunga Sulistia | 5025241073 | Web: membangun dashboard, peta, dan grafik dengan Flask |
+
+Pembagian kueri vital per klaster (sesuai slide "Pertanyaan Kebijakan per Anggota"):
+- Klaster A (kueri 01–02): Nabilah Bunga Sulistia
+- Klaster B (kueri 03–04): Jeihan Shawmy Prasetya
+- Klaster C (kueri 05–06): Angela Vania Sugiyono
+- Klaster D (kueri 07–08): Callista Fidelya Roba Gultom
+
+### Pembagian tugas
+
+| Anggota | Kueri vital (pertanyaan di slide) | Status kueri | Tugas lain |
+|---|---|---|---|
+| Nabilah (A) | Q1 murid per sekolah dibanding rata-rata provinsi; Q2 murid SMA+SMK per 1.000 penduduk | Belum final (Q2 masih duplikat Q1) | Web versi akhir dan screenshot web; memuat data penduduk BPS ke graph untuk Q2 |
+| Jeihan (B) | Q3 murid per guru tertinggi; Q4 rasio murid SMK : SMA dibanding provinsi | Belum final (Q4 masih duplikat Q3) | Screenshot skema graph, dump graph Neo4j ke Drive |
+| Angela (C) | Q5 wilayah Prioritas tinjauan dan pemicunya; Q6 murid di sekolah mutu rendah | ✅ Selesai | Laporan LaTeX, kajian tren, daftar pustaka |
+| Callista (D) | Q7 ketergantungan pada swasta dan mutunya; Q8 sekolah negeri terpadat di wilayah prioritas | Belum final (Q8 masih duplikat Q7) | Pemeriksaan data dan sumber |
+
+Pembagian tugas di luar kueri masih usulan. Status setiap kueri dan pekerjaan yang tersisa ada di [docs/HANDOFF-kueri-vital.md](docs/HANDOFF-kueri-vital.md).
+
+**Untuk anggota tim:** tugas rinci dan file yang perlu diubah masing-masing ada di [bagian 8 handoff](docs/HANDOFF-kueri-vital.md#8-tugas-rinci-per-anggota). Perbedaan dengan PPT progres awal ada di [bagian 9](docs/HANDOFF-kueri-vital.md#9-perbedaan-ppt-progres-awal-dengan-implementasi-sekarang). Laporan LaTeX ada di `docs/laporan/Laporan_FP_Kelompok7/`.
+
 ## Status dataset
 
-Dashboard memuat CSV profil bawaan di `data/profil_layanan.csv`, berisi 76 profil (38 wilayah × SMA/SMK). Jumlah sekolah dan murid diagregasikan dari GeoPortal Pendidikan Jawa Timur (snapshot 6 Desember 2026); jumlah guru negeri/swasta diambil dari Data Induk PTK Kemendikdasmen (snapshot 7 Desember 2026). Data antarsumber memiliki tanggal snapshot berbeda dan ditandai pada dashboard.
+Dashboard memuat CSV profil di `data/profil_layanan.csv` (tidak ikut git; dibuat dengan `python scripts/build_profil_layanan.py`), berisi 76 profil (38 wilayah × SMA/SMK). Jumlah sekolah dan murid diagregasikan dari GeoPortal Pendidikan Jawa Timur (snapshot 6 Desember 2026); jumlah guru negeri/swasta diambil dari Data Induk PTK Kemendikdasmen (snapshot 7 Desember 2026). Data antarsumber memiliki tanggal snapshot berbeda dan ditandai pada dashboard.
 
 GeoJSON GeoPortal Pendidikan Jawa Timur berisi titik SMA, SMK, dan SLB. Aplikasi menyimpan **3.683 titik SMA/SMK di 38 kabupaten/kota** beserta seluruh 34 atribut sumber di `data/sekolah_jatim.geojson`. Popup menampilkan identitas, alamat, status, akreditasi, mutu, jumlah murid, tanggal sinkronisasi, koordinat, dan kontak yang dipublikasikan GeoPortal. Jenjang, NPSN, nama, status, wilayah, dan koordinat diperiksa saat ekstraksi. Pencocokan silang NPSN dengan daftar induk Kemendikdasmen masih perlu dilakukan.
 
 Untuk memperbarui salinan peta dari sumber, jalankan `python scripts/build_map_data.py` saat koneksi internet tersedia.
 
-Jumlah guru pada CSV terdiri dari empat tabel Data Induk PTK: SMA/SMK, masing-masing dipisahkan Negeri dan Swasta. Keempat tabel mencakup 38 wilayah; penjumlahan negeri+swasta cocok dengan total resmi masing-masing jenjang (SMA 34.878; SMK 50.622 guru). Data induk menampilkan pembaruan 7 Desember 2026. Rasio murid/guru membagi murid GeoPortal dengan guru Data Induk PTK, sehingga rasio ini merupakan gabungan dua snapshot dan bukan statistik resmi satu tabel tunggal.
+Jumlah guru negeri/swasta dijumlahkan per kabupaten/kota dari ekspor Data Induk PTK per satuan pendidikan (kolom Status) di `data/sumber/ptk/`; ekspor total per wilayah disimpan di folder yang sama sebagai pembanding. Data mencakup 38 wilayah; penjumlahan negeri+swasta cocok dengan total resmi masing-masing jenjang (SMA 34.878; SMK 50.622 guru). Data induk menampilkan pembaruan 7 Desember 2026. Rasio murid/guru membagi murid GeoPortal dengan guru Data Induk PTK, sehingga rasio ini merupakan gabungan dua snapshot dan bukan statistik resmi satu tabel tunggal.
 
 ## Menjalankan lokal
 
@@ -18,34 +60,47 @@ Jumlah guru pada CSV terdiri dari empat tabel Data Induk PTK: SMA/SMK, masing-ma
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
+python scripts/build_profil_layanan.py   # membuat data/profil_layanan.csv
 python app.py
 ```
+
+Tanpa `data/profil_layanan.csv`, aplikasi memakai agregasi GeoPortal yang tidak memuat jumlah guru, sehingga kueri murid/guru dan penalaran menampilkan "Data belum cukup".
 
 Buka `http://127.0.0.1:5000`. Untuk deployment gunakan `gunicorn app:app` pada platform Linux seperti Render.
 
 ## Neo4j
 
-Buat database Neo4j AuraDB Free atau lokal, lalu isi variabel lingkungan berikut. Jangan commit rahasia.
+1. Pasang [Neo4j Desktop](https://neo4j.com/download/), buat instance lokal, lalu klik Start sampai statusnya RUNNING (atau gunakan Neo4j AuraDB Free).
+2. Salin `.env.example` menjadi `.env` dan isi kredensialnya. `.env` sudah ada di `.gitignore`; jangan commit rahasia.
 
-```powershell
-$env:NEO4J_URI="neo4j+s://<instance>.databases.neo4j.io"
-$env:NEO4J_USERNAME="neo4j"
-$env:NEO4J_PASSWORD="<password>"
-$env:FLASK_SECRET_KEY="<random-secret>"
-python app.py
+```
+NEO4J_URI=neo4j://localhost:7687
+NEO4J_USERNAME=neo4j
+NEO4J_PASSWORD=<password>
+FLASK_SECRET_KEY=<random-secret>
 ```
 
-Saat profil CSV disinkronkan dengan Neo4j, aplikasi menjalankan constraint, menyinkronkan node/relasi, dan menghitung kategori reasoning. Delapan halaman kueri menjalankan Cypher pada graph aktif; bila graph belum berisi profil atau Neo4j offline, hasil dihitung dari Pandas lokal. Berkas `queries/vital_queries.cypher` berisi kueri untuk demo dan pembahasan; `queries/count_graph.cypher` menghitung bukti ukuran graph. Target tugas adalah minimal 80 node dan 100 relasi; angka aktual harus diperiksa setelah data resmi diimpor.
+3. Impor profil CSV ke graph. Jalankan ulang setiap kali CSV berubah atau database dibuat ulang; aplikasi web tidak mengimpor otomatis.
+
+```powershell
+python -c "import app; print(app.graph.error or app.graph.import_profiles(app.load_profiles()[0]))"
+```
+
+Hasil yang diharapkan: `76 profil dan 3683 sekolah disinkronkan ke Neo4j.` Graph hasil impor berisi 7.714 node dan 11.697 relasi (12 jenis relasi), termasuk node `Sekolah` dan `Koordinat` dari GeoJSON GeoPortal.
+
+Saat profil CSV disinkronkan dengan Neo4j, `graph_service.import_profiles()` menjalankan constraint, menyinkronkan node/relasi, dan menghitung kategori reasoning. Delapan halaman kueri menjalankan Cypher pada graph aktif; bila graph belum berisi profil atau Neo4j offline, hasil dihitung dari Pandas lokal. Berkas `queries/vital_queries.cypher` berisi kueri untuk demo dan pembahasan; `queries/count_graph.cypher` menghitung bukti ukuran graph. Target tugas adalah minimal 80 node dan 100 relasi; halaman `/skema` menampilkan angka aktual.
 
 ## Fitur
 
 - Ringkasan dengan filter jenjang/status/wilayah yang tersinkron ke tabel dan peta, ranking berdasarkan rasio atau jumlah, selisih terhadap rerata tertimbang, perbandingan dua wilayah, profil wilayah/sekolah, sorotan komposisi, dan ekspor CSV. Pengelompokan "sekitar rerata" menggunakan rentang deskriptif ±10%, bukan ambang resmi.
-- Delapan pertanyaan kebijakan vital (dua per anggota) yang dijalankan pada data aktif.
+- Halaman kueri vital `/kueri?id=1..8` (dua per anggota). Kueri 05–06 sudah final; yang lain masih disesuaikan dengan slide (lihat Pembagian tugas).
 - Penalaran rule-based: dua rasio di atas rasio agregat provinsi menghasilkan `Prioritas tinjauan`; satu rasio menghasilkan `Perlu ditinjau`; selain itu `Pemantauan`.
+- Murid di sekolah mutu rendah (kueri 06): menelusuri `Sekolah -[:BERADA_DI]-> KabupatenKota` dan menghitung murid di sekolah rapor mutu Bintang 1–2 atau akreditasi C/belum per wilayah.
 - Skema graph, indikator status Neo4j, dan atribusi GeoPortal langsung pada peta.
 - Peta Leaflet dengan cluster marker, filter jenjang/status/kabupaten, pencarian parsial/fuzzy berdasarkan nama atau lokasi, zoom dekat untuk hasil tunggal, popup semua atribut GeoPortal, dan tautan sumber.
 - Agregasi dashboard bawaan menghitung lokasi sekolah, murid, dan komposisi negeri/swasta.
 - Kueri murid/guru, benchmark guru, dan klasifikasi dua indikator aktif melalui data guru negeri/swasta dari Data Induk PTK.
+- Asisten AI (widget chat di setiap halaman, `ai_assistant.py`). Dokumentasi pemasangan dan konfigurasinya ada di [docs/ai-assistant/](docs/ai-assistant/).
 - Peta menunjukkan lokasi fasilitas, bukan jangkauan perjalanan atau rekomendasi kebutuhan sekolah baru.
 
 ## Definisi dan batas interpretasi
@@ -58,11 +113,11 @@ Saat profil CSV disinkronkan dengan Neo4j, aplikasi menjalankan constraint, meny
 
 ## Sumber data yang dirujuk
 
-Data guru: [Data Induk PTK Kemendikdasmen](https://data.kemendikdasmen.go.id/data-induk/ptk/050000/jumlah-per-wilayah), snapshot 7 Desember 2026. GeoJSON peta diakses 6 Desember 2026. Popup mempertahankan atribut sumber termasuk kontak sekolah yang dipublikasikan GeoPortal. Data sekolah/murid dan data guru memiliki sumber serta waktu snapshot yang berbeda.
+Data penduduk: [BPS Jawa Timur, penduduk per kab/kota 2026](https://jatim.bps.go.id/id/statistics-table/3/V1ZSbFRUY3lTbFpEYTNsVWNGcDZjek53YkhsNFFUMDkjMw%3D%3D/penduduk), disimpan di `data/sumber/bps/penduduk_kabkota_jatim_2026.csv` (diakses 13 Desember 2026; belum dimuat ke graph). Data guru: [Data Induk PTK Kemendikdasmen](https://data.kemendikdasmen.go.id/data-induk/ptk/050000/jumlah-per-wilayah), snapshot 7 Desember 2026. GeoJSON peta diakses 6 Desember 2026. Popup mempertahankan atribut sumber termasuk kontak sekolah yang dipublikasikan GeoPortal. Data sekolah/murid dan data guru memiliki sumber serta waktu snapshot yang berbeda.
 
 ## Deklarasi penggunaan AI
 
-GitHub Copilot digunakan untuk membantu penyusunan struktur kode, antarmuka, dan pengujian awal. Dataset GeoPortal bawaan merupakan snapshot sumber publik; cakupan, pemetaan kolom, pencocokan NPSN, interpretasi kebijakan, dan penjelasan akhir wajib diperiksa serta disetujui oleh anggota kelompok.
+GitHub Copilot digunakan untuk membantu penyusunan struktur kode, antarmuka, dan pengujian awal. Claude (Claude Code) digunakan untuk membantu menyusun kueri 06, impor node Sekolah ke Neo4j, skrip pembuatan CSV dari Data Induk PTK, perbaikan dokumentasi, dan pengecekan impor Neo4j. Dataset GeoPortal bawaan merupakan snapshot sumber publik; cakupan, pemetaan kolom, pencocokan NPSN, interpretasi kebijakan, dan penjelasan akhir wajib diperiksa serta disetujui oleh anggota kelompok.
 
 ## Lisensi dan publikasi
 

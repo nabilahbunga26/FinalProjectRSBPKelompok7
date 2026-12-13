@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import date
 import math
+import re
 from pathlib import Path
 from typing import Any
 
@@ -121,10 +122,7 @@ SOURCES = [
 
 
 def geoportal_profiles() -> pd.DataFrame:
-    region_lookup = {}
-    for code, name in REGIONS:
-        source_name = "Kab. " + name[len("Kabupaten "):] if name.startswith("Kabupaten ") else name
-        region_lookup[source_name] = (code, name)
+    region_lookup = _region_lookup()
 
     schools: dict[tuple[str, str, str], dict[str, int]] = {}
     for feature in load_school_features():
@@ -286,7 +284,63 @@ def classify_profiles(frame: pd.DataFrame, level: str) -> tuple[pd.DataFrame, di
     return selected, benchmarks
 
 
+LOW_ACCREDITATION = ("C", "Belum Terakreditasi", "Tidak Terakreditasi")
+
+
+def _region_lookup() -> dict[str, tuple[str, str]]:
+    # nama kabupaten versi GeoPortal ("Kab. Gresik", "Kota Batu") -> (kode, nama resmi)
+    return {
+        ("Kab. " + name[len("Kabupaten "):] if name.startswith("Kabupaten ") else name): (code, name)
+        for code, name in REGIONS
+    }
+
+
+def school_rows() -> list[dict[str, Any]]:
+    """Baris per sekolah dari snapshot GeoPortal, untuk node Sekolah di Neo4j dan fallback kueri 06."""
+    lookup = _region_lookup()
+    rows = []
+    for feature in load_school_features():
+        props = feature["properties"]
+        region = lookup.get(props.get("kabupaten", ""))
+        if region is None:
+            continue
+        star = re.search(r"Bintang (\d)", str(props.get("mutu") or ""))
+        lon, lat = feature["geometry"]["coordinates"][:2]
+        rows.append({
+            "npsn": str(props["npsn"]), "nama": props.get("name", ""), "jenjang": props["jenjang"],
+            "status": props.get("status", ""), "akreditasi": props.get("akreditasi") or "",
+            "mutu": props.get("mutu") or "", "bintang": int(star.group(1)) if star else None,
+            "murid": int(props.get("murid") or 0), "kode_wilayah": region[0], "nama_wilayah": region[1],
+            "latitude": float(lat), "longitude": float(lon), "sinkron_terakhir": props.get("sinkron_terakhir") or "",
+        })
+    return rows
+
+
+def school_quality_by_region() -> tuple[pd.DataFrame, dict[str, Any]]:
+    """Fallback Pandas untuk kueri 06; logika sama dengan Cypher di query_service.QUERY_CODE[6]."""
+    title = "Murid di sekolah mutu rendah per kabupaten/kota (SMA+SMK)"
+    schools = pd.DataFrame(school_rows())
+    if schools.empty:
+        return pd.DataFrame(), {"title": title, "insight": "Data sekolah GeoPortal tidak tersedia.", "benchmarks": {}, "unavailable": True}
+    low = schools["bintang"].isin([1, 2]) | schools["akreditasi"].isin(LOW_ACCREDITATION)
+    schools["sekolah_mutu_rendah"] = low.astype(int)
+    schools["murid_mutu_rendah"] = schools["murid"].where(low, 0)
+    grouped = schools.groupby("nama_wilayah").agg(
+        jumlah_sekolah=("npsn", "count"), sekolah_mutu_rendah=("sekolah_mutu_rendah", "sum"),
+        murid_total=("murid", "sum"), murid_mutu_rendah=("murid_mutu_rendah", "sum"),
+    ).reset_index()
+    grouped["porsi_murid_mutu_rendah_pct"] = 100.0 * grouped["murid_mutu_rendah"] / grouped["murid_total"].replace(0, 1)
+    grouped = grouped.sort_values(["murid_mutu_rendah", "nama_wilayah"], ascending=[False, True])
+    return pd.DataFrame(grouped.to_dict(orient="records")), {
+        "title": title,
+        "insight": "Mutu rendah = rapor mutu Bintang 1–2 atau akreditasi C/belum/tidak terakreditasi. Jumlah murid terdampak menunjukkan di mana pembinaan mutu menjangkau paling banyak siswa.",
+        "benchmarks": {},
+    }
+
+
 def query_results(frame: pd.DataFrame, level: str, query_id: int) -> tuple[pd.DataFrame, dict[str, Any]]:
+    if query_id == 6:
+        return school_quality_by_region()
     selected, benchmarks = classify_profiles(frame, level)
     if query_id in (1, 2):
         metric = "murid_per_sekolah"
@@ -307,7 +361,7 @@ def query_results(frame: pd.DataFrame, level: str, query_id: int) -> tuple[pd.Da
             }
         selected = selected.sort_values(metric, ascending=False)
         columns = ["nama_wilayah", "jumlah_murid_total", "jumlah_guru_total", metric, "sumber", "url_sumber"]
-    elif query_id in (5, 6):
+    elif query_id == 5:
         title = f"Kandidat verifikasi {level} berdasarkan dua indikator"
         if not selected["jumlah_guru_total"].gt(0).any():
             return pd.DataFrame(), {

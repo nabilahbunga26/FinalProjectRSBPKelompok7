@@ -74,7 +74,7 @@ QUERY_SPECS = [
     (3, "B", "Murid per guru SMA", "Wilayah mana yang memiliki rasio murid per guru SMA tertinggi?", "jumlah murid SMA total / jumlah guru SMA total", "Urutkan rasio menurun; SMA saja."),
     (4, "B", "Murid per guru SMK", "Wilayah mana yang memiliki rasio murid per guru SMK tertinggi?", "jumlah murid SMK total / jumlah guru SMK total", "Urutkan rasio menurun; SMK saja."),
     (5, "C", "Penalaran kapasitas SMA", "Wilayah mana yang melampaui pembanding provinsi untuk kedua rasio SMA?", "murid/sekolah > acuan dan murid/guru > acuan", "Aturan: dua indikator di atas rerata tertimbang provinsi menjadi Prioritas tinjauan; satu indikator menjadi Perlu ditinjau."),
-    (6, "C", "Penalaran kapasitas SMK", "Wilayah mana yang melampaui pembanding provinsi untuk kedua rasio SMK?", "murid/sekolah > acuan dan murid/guru > acuan", "Aturan: dua indikator di atas rerata tertimbang provinsi menjadi Prioritas tinjauan; satu indikator menjadi Perlu ditinjau."),
+    (6, "C", "Murid di sekolah mutu rendah", "Wilayah mana yang paling banyak muridnya di sekolah mutu rendah (Bintang 1–2) atau akreditasi C/belum?", "Traversal Sekolah -[:BERADA_DI]-> KabupatenKota; mutu rendah = Bintang 1–2 atau akreditasi C/belum/tidak terakreditasi", "SMA+SMK digabung; urutkan jumlah murid di sekolah mutu rendah menurun."),
     (7, "D", "Komposisi negeri-swasta SMA", "Bagaimana komposisi sekolah dan murid negeri-swasta pada tiap wilayah SMA?", "jumlah sekolah/murid negeri atau swasta / total SMA", "Bandingkan porsi penyedia layanan dan murid, dengan sumber per profil."),
     (8, "D", "Komposisi negeri-swasta SMK", "Bagaimana komposisi sekolah dan murid negeri-swasta pada tiap wilayah SMK?", "jumlah sekolah/murid negeri atau swasta / total SMK", "Bandingkan porsi penyedia layanan dan murid, dengan sumber per profil."),
 ]
@@ -335,10 +335,10 @@ def schema():
         ("SumberData", "SumberGeoPortal / SumberDataIndukPTK", "nama, URL, tanggalAkses, statusVerifikasi"),
         ("Indikator", "RasioMuridPerSekolah / RasioMuridPerGuru", "nilai, rumus, satuan"),
         ("HasilAnalisis", "PrioritasTinjauan / PerluDitinjau / Pemantauan", "kategori, indikatorPemicu, nilaiAcuan, waktuAnalisis"),
-        ("Sekolah", "SekolahSMA / SekolahSMK", "NPSN, nama, status"),
-        ("Koordinat", "KoordinatTerverifikasi", "latitude, longitude, tanggalPembaruan"),
+        ("Sekolah", "SekolahSMA / SekolahSMK", "NPSN, nama, status, akreditasi, mutu, bintang, murid"),
+        ("Koordinat", "Titik GeoPortal per sekolah", "latitude, longitude, tanggalPembaruan"),
     ]
-    relations = ["BAGIAN_DARI", "MEMILIKI_PROFIL", "UNTUK_JENJANG", "UNTUK_PERIODE", "SUMBER_DARI", "MEMILIKI_INDIKATOR", "DIKLASIFIKASIKAN_SEBAGAI", "MELIPUTI_WILAYAH", "MEREPRESENTASIKAN_PERIODE"]
+    relations = ["BAGIAN_DARI", "MEMILIKI_PROFIL", "UNTUK_JENJANG", "UNTUK_PERIODE", "SUMBER_DARI", "MEMILIKI_INDIKATOR", "DIKLASIFIKASIKAN_SEBAGAI", "MELIPUTI_WILAYAH", "MEREPRESENTASIKAN_PERIODE", "BERADA_DI", "BERJENJANG", "MEMILIKI_KOORDINAT"]
     return render_template("schema.html", page="schema", labels=labels, relations=relations, dataset_mode=dataset_mode, graph=graph, graph_counts=graph_counts, profiles=len(profiles))
 
 

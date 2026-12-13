@@ -4,6 +4,7 @@ import os
 from typing import Any
 
 import pandas as pd
+from data_service import school_rows
 from query_service import QUERY_CODE
 
 IMPORT_CYPHER = """
@@ -97,10 +98,24 @@ FOREACH (_ IN CASE WHEN result.kategori = 'Pemantauan' THEN [1] ELSE [] END | SE
 FOREACH (_ IN CASE WHEN result.kategori = 'Data belum cukup' THEN [1] ELSE [] END | SET result:DataBelumCukup)
 """
 
+SCHOOL_IMPORT_CYPHER = """
+UNWIND $rows AS r
+MATCH (w:KabupatenKota {kode: r.kode_wilayah})
+MATCH (level:Jenjang {kode: r.jenjang})
+MERGE (s:Sekolah {npsn: r.npsn})
+SET s.nama = r.nama, s.jenjang = r.jenjang, s.status = r.status, s.akreditasi = r.akreditasi,
+    s.mutu = r.mutu, s.bintang = r.bintang, s.murid = r.murid
+FOREACH (_ IN CASE WHEN r.jenjang = 'SMA' THEN [1] ELSE [] END | SET s:SekolahSMA)
+FOREACH (_ IN CASE WHEN r.jenjang = 'SMK' THEN [1] ELSE [] END | SET s:SekolahSMK)
+MERGE (s)-[:BERADA_DI]->(w)
+MERGE (s)-[:BERJENJANG]->(level)
+MERGE (k:Koordinat {id: r.npsn + '-koordinat'})
+SET k.latitude = r.latitude, k.longitude = r.longitude, k.tanggalPembaruan = r.sinkron_terakhir
+MERGE (s)-[:MEMILIKI_KOORDINAT]->(k)
+"""
+
 COUNT_CYPHER = """
-CALL { MATCH (n) RETURN count(n) AS nodes }
-CALL { MATCH ()-[r]->() RETURN count(r) AS relationships }
-RETURN nodes, relationships
+RETURN COUNT { MATCH (n) } AS nodes, COUNT { MATCH ()-[r]->() } AS relationships
 """
 
 
@@ -137,9 +152,13 @@ class GraphService:
                 session.run("CREATE CONSTRAINT profil_id IF NOT EXISTS FOR (n:ProfilLayanan) REQUIRE n.id IS UNIQUE")
                 session.run("CREATE CONSTRAINT indikator_id IF NOT EXISTS FOR (n:Indikator) REQUIRE n.id IS UNIQUE")
                 session.run("CREATE CONSTRAINT hasil_id IF NOT EXISTS FOR (n:HasilAnalisis) REQUIRE n.id IS UNIQUE")
+                session.run("CREATE CONSTRAINT sekolah_npsn IF NOT EXISTS FOR (n:Sekolah) REQUIRE n.npsn IS UNIQUE")
+                session.run("CREATE CONSTRAINT koordinat_id IF NOT EXISTS FOR (n:Koordinat) REQUIRE n.id IS UNIQUE")
                 session.run(IMPORT_CYPHER, rows=rows).consume()
                 session.run(CLASSIFY_CYPHER).consume()
-            return {"ok": True, "message": f"{len(rows)} profil disinkronkan ke Neo4j."}
+                schools = school_rows()
+                session.run(SCHOOL_IMPORT_CYPHER, rows=schools).consume()
+            return {"ok": True, "message": f"{len(rows)} profil dan {len(schools)} sekolah disinkronkan ke Neo4j."}
         except Exception as exc:
             return {"ok": False, "message": f"Impor Neo4j gagal: {exc.__class__.__name__}"}
 

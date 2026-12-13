@@ -46,7 +46,7 @@ class DashboardAnalysisTests(unittest.TestCase):
         self.assertEqual(profiles["periode_data"].nunique(), 1)
         for level, expected_total, query_id, classification_id in (
             ("SMA", 34878, 3, 5),
-            ("SMK", 50622, 4, 6),
+            ("SMK", 50622, 4, 5),
         ):
             level_profiles = profiles[profiles["jenjang"] == level]
             teacher_total = int(
@@ -144,3 +144,31 @@ class DashboardDownloadTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SchoolQualityQueryTest(unittest.TestCase):
+    def test_query_6_counts_low_quality_students_per_region(self):
+        import data_service
+        rows = [  # (wilayah, bintang, akreditasi, murid) -> mutu rendah?
+            ("A", 1, "A", 100),                     # ya: bintang 1
+            ("A", 3, "C", 50),                      # ya: akreditasi C
+            ("A", 4, "A", 300),                     # tidak
+            ("B", None, "Belum Terakreditasi", 20), # ya: belum terakreditasi
+            ("B", 3, "B", 80),                      # tidak
+        ]
+        fake = [{"npsn": str(i), "nama_wilayah": w, "bintang": b, "akreditasi": ak, "murid": m}
+                for i, (w, b, ak, m) in enumerate(rows)]
+        with patch.object(data_service, "school_rows", lambda: fake):
+            result, _ = data_service.query_results(pd.DataFrame(), "SMK", 6)
+        got = result.set_index("nama_wilayah")
+        self.assertEqual(list(got.index), ["A", "B"])  # urut murid mutu rendah menurun
+        self.assertEqual(got.loc["A", "sekolah_mutu_rendah"], 2)
+        self.assertEqual(got.loc["A", "murid_mutu_rendah"], 150)
+        self.assertAlmostEqual(got.loc["A", "porsi_murid_mutu_rendah_pct"], 100 * 150 / 450)
+        self.assertEqual(got.loc["B", "murid_mutu_rendah"], 20)
+
+    def test_school_rows_cover_all_regions(self):
+        from data_service import school_rows
+        schools = school_rows()
+        self.assertEqual(len(schools), 3683)
+        self.assertEqual(len({r["kode_wilayah"] for r in schools}), 38)

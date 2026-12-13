@@ -45,28 +45,14 @@ RETURN w.nama AS nama_wilayah, rasioSekolah AS murid_per_sekolah, acuanSekolah A
             WHEN rasioSekolah > acuanSekolah OR rasioGuru > acuanGuru THEN 'Perlu ditinjau'
             ELSE 'Pemantauan' END AS kategori, p.sumber AS sumber, p.urlSumber AS url_sumber
 ORDER BY rasioSekolah DESC""",
-    6: """MATCH (p:ProfilLayanan)-[:UNTUK_JENJANG]->(:Jenjang {kode: $level})
-MATCH (p)-[:UNTUK_PERIODE]->(:PeriodeData {periode: $period})
-WHERE p.jumlahSekolahTotal > 0 AND p.jumlahGuruTotal > 0
-WITH collect(p) AS profiles, sum(p.jumlahMuridTotal) AS totalMurid,
-     sum(p.jumlahSekolahTotal) AS totalSekolah, sum(p.jumlahGuruTotal) AS totalGuru
-WITH profiles, toFloat(totalMurid) / totalSekolah AS acuanSekolah,
-     toFloat(totalMurid) / totalGuru AS acuanGuru
-UNWIND profiles AS p
-MATCH (w:Wilayah)-[:MEMILIKI_PROFIL]->(p)
-WITH w, p, acuanSekolah, acuanGuru,
-     toFloat(p.jumlahMuridTotal) / p.jumlahSekolahTotal AS rasioSekolah,
-     toFloat(p.jumlahMuridTotal) / p.jumlahGuruTotal AS rasioGuru
-RETURN w.nama AS nama_wilayah, rasioSekolah AS murid_per_sekolah, acuanSekolah AS nilai_acuan_murid_per_sekolah,
-       rasioGuru AS murid_per_guru, acuanGuru AS nilai_acuan_murid_per_guru,
-      CASE WHEN rasioSekolah > acuanSekolah AND rasioGuru > acuanGuru THEN 'Kedua rasio di atas pembanding'
-          WHEN rasioSekolah > acuanSekolah THEN 'Murid per sekolah di atas pembanding'
-          WHEN rasioGuru > acuanGuru THEN 'Murid per guru di atas pembanding'
-          ELSE 'Kedua indikator tidak melampaui pembanding' END AS alasan,
-       CASE WHEN rasioSekolah > acuanSekolah AND rasioGuru > acuanGuru THEN 'Prioritas tinjauan'
-            WHEN rasioSekolah > acuanSekolah OR rasioGuru > acuanGuru THEN 'Perlu ditinjau'
-            ELSE 'Pemantauan' END AS kategori, p.sumber AS sumber, p.urlSumber AS url_sumber
-ORDER BY rasioSekolah DESC""",
+    6: """MATCH (s:Sekolah)-[:BERADA_DI]->(w:KabupatenKota)
+WITH w, s, (s.bintang IN [1, 2] OR s.akreditasi IN ['C', 'Belum Terakreditasi', 'Tidak Terakreditasi']) AS mutuRendah
+WITH w, count(s) AS jumlah_sekolah, sum(s.murid) AS murid_total,
+     sum(CASE WHEN mutuRendah THEN 1 ELSE 0 END) AS sekolah_mutu_rendah,
+     sum(CASE WHEN mutuRendah THEN s.murid ELSE 0 END) AS murid_mutu_rendah
+RETURN w.nama AS nama_wilayah, jumlah_sekolah, sekolah_mutu_rendah, murid_total, murid_mutu_rendah,
+       100.0 * murid_mutu_rendah / CASE WHEN murid_total = 0 THEN 1 ELSE murid_total END AS porsi_murid_mutu_rendah_pct
+ORDER BY murid_mutu_rendah DESC, nama_wilayah""",
     7: """MATCH (w:Wilayah)-[:MEMILIKI_PROFIL]->(p:ProfilLayanan)-[:UNTUK_JENJANG]->(:Jenjang {kode: $level})
 MATCH (p)-[:UNTUK_PERIODE]->(:PeriodeData {periode: $period})
 RETURN w.nama AS nama_wilayah, p.jumlahSekolahNegeri AS jumlah_sekolah_negeri,
