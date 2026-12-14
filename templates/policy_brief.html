@@ -124,9 +124,9 @@
           {% set q6 = vital_region.get(6) %}
           <tr><td>Q6 · Murid di sekolah mutu rendah</td><td>{% if q6 %}{{ q6.murid_mutu_rendah|number }} murid ({{ q6.porsi_murid_mutu_rendah_pct|decimal }}%).{% else %}Data sekolah GeoPortal tidak tersedia untuk wilayah ini.{% endif %}</td></tr>
           {% set q7 = vital_region.get(7) %}
-          <tr><td>Q7 · Ketergantungan sekolah swasta</td><td>{% if q7 %}{{ q7.porsi_sekolah_swasta_pct|decimal }}% sekolah swasta; {{ q7.porsi_swasta_mutu_rendah_pct|decimal }}% dari {{ q7.sekolah_swasta_dengan_mutu|number }} sekolah yang mutu/akreditasinya tercatat berkategori mutu rendah.{% else %}Data sekolah swasta belum tersedia.{% endif %}</td></tr>
+          <tr><td>Q7 · Ketergantungan sekolah swasta</td><td>{% if q7 %}{{ q7.porsi_sekolah_swasta_pct|decimal }}% sekolah dan {{ q7.porsi_murid_swasta_pct|decimal }}% murid berasal dari swasta; {{ q7.swasta_mutu_rendah|number }} sekolah swasta bermutu rendah ({{ q7.porsi_swasta_mutu_rendah_pct|decimal }}%); rata-rata {{ q7.rata_bintang_swasta|decimal }} bintang.{% else %}Data sekolah swasta belum tersedia.{% endif %}</td></tr>
           {% set q8 = vital_region.get(8) %}
-          <tr><td>Q8 · Sekolah negeri terpadat di wilayah prioritas</td><td>{% if q8 %}{{ q8.nama_sekolah }} ({{ q8.jenjang }}), {{ q8.jumlah_murid|number }} murid.{% elif sma.kategori == 'Prioritas tinjauan' or smk.kategori == 'Prioritas tinjauan' %}Wilayah ini memenuhi Prioritas tinjauan, tetapi sekolahnya tidak masuk 20 teratas provinsi.{% else %}Wilayah ini tidak masuk Prioritas tinjauan pada jenjang SMA/SMK.{% endif %}</td></tr>
+          <tr><td>Q8 · Sekolah negeri terpadat di wilayah prioritas</td><td>{% if q8 %}{{ q8.nama_sekolah }} ({{ q8.jenjang }}), {{ q8.murid|number }} murid.{% elif sma.kategori == 'Prioritas tinjauan' or smk.kategori == 'Prioritas tinjauan' %}Wilayah ini memenuhi Prioritas tinjauan, tetapi sekolahnya tidak masuk 20 teratas provinsi.{% else %}Wilayah ini tidak masuk Prioritas tinjauan pada jenjang SMA/SMK.{% endif %}</td></tr>
         </tbody>
       </table>
     </div>

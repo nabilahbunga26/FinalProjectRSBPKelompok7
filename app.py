@@ -77,8 +77,8 @@ QUERY_SPECS = [
     (4, "B", "Rasio murid SMK : SMA vs provinsi", "Wilayah mana yang perbandingan murid SMK : SMA-nya paling berbeda dari rata-rata provinsi?", "murid SMK / murid SMA per wilayah (dari node Sekolah lewat BERJENJANG); pembanding = total SMK / total SMA provinsi", "SMA dan SMK dihitung sekaligus; 10 wilayah dengan selisih mutlak terbesar."),
     (5, "C", "Penalaran kapasitas SMA", "Wilayah mana yang melampaui pembanding provinsi untuk kedua rasio SMA?", "murid/sekolah > acuan dan murid/guru > acuan", "Aturan: dua indikator di atas rerata tertimbang provinsi menjadi Prioritas tinjauan; satu indikator menjadi Perlu ditinjau."),
     (6, "C", "Murid di sekolah mutu rendah", "Wilayah mana yang paling banyak muridnya di sekolah mutu rendah (Bintang 1–2) atau akreditasi C/belum?", "Traversal Sekolah -[:BERADA_DI]-> KabupatenKota; mutu rendah = Bintang 1–2 atau akreditasi C/belum/tidak terakreditasi", "SMA+SMK digabung; urutkan jumlah murid di sekolah mutu rendah menurun."),
-    (7, "D", "Ketergantungan pada sekolah swasta", "Wilayah mana yang paling bergantung pada sekolah swasta, dan bagaimana mutu sekolah swastanya?", "Porsi sekolah/murid swasta serta porsi sekolah swasta bermutu rendah dari sekolah yang memiliki data mutu", "SMA+SMK; mutu rendah = Bintang 1–2 atau akreditasi C/belum/tidak terakreditasi."),
-    (8, "D", "Sekolah negeri terpadat di wilayah prioritas", "Di wilayah Prioritas tinjauan, SMA/SMK negeri mana yang muridnya paling banyak?", "Memilih sekolah negeri dalam wilayah berstatus Prioritas tinjauan pada jenjang yang sama", "20 sekolah negeri dengan jumlah murid tertinggi."),
+    (7, "D", "Ketergantungan swasta dan mutunya", "Wilayah mana yang paling bergantung pada sekolah swasta, dan bagaimana mutu sekolah swastanya?", "Traversal Provinsi <-[:BAGIAN_DARI]- KabupatenKota <-[:BERADA_DI]- Sekolah; porsi murid/sekolah swasta, jumlah & porsi swasta mutu rendah (Bintang 1–2 atau akreditasi C/belum/tidak), serta rata-rata bintang swasta", "SMA+SMK digabung; urutkan porsi murid swasta menurun."),
+    (8, "D", "Sekolah negeri terpadat di wilayah prioritas", "Di wilayah Prioritas tinjauan, SMA/SMK negeri mana yang muridnya paling banyak?", "Traversal KabupatenKota -[:MEMILIKI_PROFIL]-> ProfilLayanan -[:DIKLASIFIKASIKAN_SEBAGAI]-> PrioritasTinjauan dan Sekolah {status:'Negeri'} -[:BERADA_DI]-> KabupatenKota sesuai jenjang profil", "Sekolah negeri pada wilayah & jenjang berstatus Prioritas tinjauan; 20 sekolah dengan murid terbanyak."),
 ]
 
 QUERY_COLUMN_LABELS = {
@@ -92,21 +92,20 @@ QUERY_COLUMN_LABELS = {
     "murid_sma": "Murid SMA", "murid_smk": "Murid SMK",
     "rasio_smk_per_sma": "Rasio murid SMK:SMA", "rasio_provinsi": "Rasio provinsi",
     "selisih_mutlak": "Selisih mutlak", "arah": "Komposisi dominan",
-    "rata_bintang_smk": "Rata-rata rapor mutu SMK",
-    "nama_sekolah": "Nama sekolah", "jumlah_murid": "Jumlah murid", "npsn": "NPSN",
+    "rata_bintang_smk": "Rata-rata rapor mutu SMK", "rata_bintang_swasta": "Rata-rata bintang swasta",
+    "nama_sekolah": "Nama sekolah", "jumlah_murid": "Jumlah murid", "murid": "Jumlah murid", "npsn": "NPSN",
     "jenjang": "Jenjang", "kategori": "Kategori tinjauan", "akreditasi": "Akreditasi",
     "mutu_sekolah": "Rapor mutu", "jumlah_sekolah": "Jumlah sekolah",
     "jumlah_sekolah_swasta": "Sekolah swasta", "porsi_sekolah_swasta_pct": "Porsi sekolah swasta (%)",
-    "jumlah_murid_swasta": "Murid di sekolah swasta", "porsi_murid_swasta_pct": "Porsi murid swasta (%)",
-    "sekolah_swasta_mutu_rendah": "Sekolah swasta mutu rendah",
-    "sekolah_swasta_dengan_mutu": "Sekolah swasta dengan data mutu",
+    "murid_total": "Total murid", "murid_swasta": "Murid di sekolah swasta",
+    "porsi_murid_swasta_pct": "Porsi murid swasta (%)", "swasta_mutu_rendah": "Sekolah swasta mutu rendah",
     "porsi_swasta_mutu_rendah_pct": "Porsi swasta mutu rendah (%)",
     "jumlah_sekolah_negeri": "Sekolah negeri", "jumlah_murid_negeri": "Murid negeri",
     "jumlah_murid_sma": "Murid SMA", "jumlah_murid_smk": "Murid SMK",
     "jumlah_murid_sma_smk": "Murid SMA+SMK", "jumlah_penduduk": "Jumlah penduduk",
     "murid_per_1000_penduduk": "Murid per 1.000 penduduk", "tahun_penduduk": "Tahun penduduk",
     "sumber": "Sumber data", "url_sumber": "Rujukan", "sumber_penduduk": "Sumber penduduk",
-    "url_sumber_penduduk": "Rujukan penduduk",
+    "url_sumber_penduduk": "Rujukan penduduk", "murid_per_sekolah_wilayah": "Murid per sekolah wilayah",
 }
 
 

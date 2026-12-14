@@ -81,32 +81,41 @@ WITH w, count(s) AS jumlah_sekolah, sum(s.murid) AS murid_total,
 RETURN w.nama AS nama_wilayah, jumlah_sekolah, sekolah_mutu_rendah, murid_total, murid_mutu_rendah,
        100.0 * murid_mutu_rendah / CASE WHEN murid_total = 0 THEN 1 ELSE murid_total END AS porsi_murid_mutu_rendah_pct
 ORDER BY murid_mutu_rendah DESC, nama_wilayah""",
-    7: """MATCH (s:Sekolah)-[:BERADA_DI]->(w:KabupatenKota)
-WITH w, collect(s) AS schools
-WITH w, size(schools) AS jumlah_sekolah,
-     size([s IN schools WHERE toLower(s.status) = 'swasta']) AS jumlah_sekolah_swasta,
-     reduce(total = 0, s IN schools | total + coalesce(s.murid, 0)) AS jumlah_murid,
-     size([s IN schools WHERE toLower(s.status) = 'swasta' AND
-       (s.bintang IN [1, 2] OR s.akreditasi IN ['C', 'Belum Terakreditasi', 'Tidak Terakreditasi'])]) AS sekolah_swasta_mutu_rendah,
-     size([s IN schools WHERE toLower(s.status) = 'swasta' AND
-       (s.bintang IS NOT NULL OR s.akreditasi IN ['A', 'B', 'C', 'Belum Terakreditasi', 'Tidak Terakreditasi'])]) AS sekolah_swasta_dengan_mutu,
-     reduce(total = 0, murid IN [s IN schools WHERE toLower(s.status) = 'swasta' | coalesce(s.murid, 0)] | total + murid) AS murid_swasta
-WITH w, jumlah_sekolah, jumlah_sekolah_swasta, jumlah_murid, sekolah_swasta_mutu_rendah, sekolah_swasta_dengan_mutu, murid_swasta,
-     CASE WHEN jumlah_sekolah = 0 THEN 0.0 ELSE 100.0 * jumlah_sekolah_swasta / jumlah_sekolah END AS porsi_sekolah_swasta_pct,
-     CASE WHEN jumlah_murid = 0 THEN 0.0 ELSE 100.0 * murid_swasta / jumlah_murid END AS porsi_murid_swasta_pct
-RETURN w.nama AS nama_wilayah, jumlah_sekolah, jumlah_sekolah_swasta,
-       porsi_sekolah_swasta_pct, jumlah_murid, murid_swasta, porsi_murid_swasta_pct,
-       sekolah_swasta_mutu_rendah, sekolah_swasta_dengan_mutu,
-       CASE WHEN sekolah_swasta_dengan_mutu = 0 THEN 0.0
-            ELSE 100.0 * sekolah_swasta_mutu_rendah / sekolah_swasta_dengan_mutu END AS porsi_swasta_mutu_rendah_pct
-ORDER BY porsi_sekolah_swasta_pct DESC""",
-    8: """MATCH (w:Wilayah)-[:MEMILIKI_PROFIL]->(p:ProfilLayanan)-[:DIKLASIFIKASIKAN_SEBAGAI]->(h:PrioritasTinjauan)
+    7: """MATCH (prov:Provinsi)<-[:BAGIAN_DARI]-(w:KabupatenKota)<-[:BERADA_DI]-(s:Sekolah)
+WITH w, s,
+     (s.status = 'Swasta') AS isSwasta,
+     (s.bintang IN [1, 2] OR s.akreditasi IN ['C', 'Belum Terakreditasi', 'Tidak Terakreditasi']) AS mutuRendah
+WITH w,
+     count(s) AS jumlah_sekolah_total,
+     sum(CASE WHEN isSwasta THEN 1 ELSE 0 END) AS jumlah_sekolah_swasta,
+     sum(s.murid) AS murid_total,
+     sum(CASE WHEN isSwasta THEN s.murid ELSE 0 END) AS murid_swasta,
+     sum(CASE WHEN isSwasta AND mutuRendah THEN 1 ELSE 0 END) AS swasta_mutu_rendah,
+     avg(CASE WHEN isSwasta THEN s.bintang END) AS rata_bintang_swasta
+RETURN w.nama AS nama_wilayah,
+       jumlah_sekolah_total,
+       jumlah_sekolah_swasta,
+       100.0 * jumlah_sekolah_swasta / CASE WHEN jumlah_sekolah_total = 0 THEN 1 ELSE jumlah_sekolah_total END AS porsi_sekolah_swasta_pct,
+       murid_total,
+       murid_swasta,
+       100.0 * murid_swasta / CASE WHEN murid_total = 0 THEN 1 ELSE murid_total END AS porsi_murid_swasta_pct,
+       swasta_mutu_rendah,
+       100.0 * swasta_mutu_rendah / CASE WHEN jumlah_sekolah_swasta = 0 THEN 1 ELSE jumlah_sekolah_swasta END AS porsi_swasta_mutu_rendah_pct,
+       rata_bintang_swasta
+ORDER BY porsi_murid_swasta_pct DESC, nama_wilayah""",
+    8: """MATCH (w:KabupatenKota)-[:MEMILIKI_PROFIL]->(p:ProfilLayanan)-[:DIKLASIFIKASIKAN_SEBAGAI]->(h:PrioritasTinjauan)
 MATCH (p)-[:UNTUK_PERIODE]->(:PeriodeData {periode: $period})
-MATCH (s:Sekolah)-[:BERADA_DI]->(w)
-WHERE toLower(s.status) = 'negeri' AND s.jenjang = p.jenjang
-RETURN DISTINCT w.nama AS nama_wilayah, p.jenjang AS jenjang,
-       h.kategori AS kategori, s.nama AS nama_sekolah,
-       s.npsn AS npsn, s.murid AS jumlah_murid, s.akreditasi AS akreditasi,
-       s.mutu AS mutu_sekolah
-ORDER BY jumlah_murid DESC LIMIT 20""",
+MATCH (s:Sekolah {status: 'Negeri'})-[:BERADA_DI]->(w)
+MATCH (s)-[:BERJENJANG]->(:Jenjang {kode: p.jenjang})
+RETURN w.nama AS nama_wilayah,
+       s.jenjang AS jenjang,
+       s.npsn AS npsn,
+       s.nama AS nama_sekolah,
+       s.murid AS murid,
+       s.akreditasi AS akreditasi,
+       s.bintang AS bintang,
+       h.nilaiMuridPerSekolah AS murid_per_sekolah_wilayah,
+       h.kategori AS kategori_penalaran
+ORDER BY murid DESC, nama_wilayah, nama_sekolah
+LIMIT 20""",
 }
