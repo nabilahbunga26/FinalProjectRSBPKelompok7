@@ -504,7 +504,7 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
         if not found:
             area = ", ".join(regions) if regions else "wilayah yang dipilih"
             return f"Saya tidak menemukan data sekolah yang cocok untuk **{area}** pada jenjang/status tersebut di snapshot GeoPortal."
-        lines.extend(["Sumber: snapshot sekolah GeoPortal yang juga dipakai pada peta.", self.DISCLAIMER])
+        lines.append("Sumber: snapshot sekolah GeoPortal yang juga dipakai pada peta.")
         return "\n".join(lines)
 
     def _resolve_followup_message(self, message: str, history: Optional[list], region_names: list[str]) -> str:
