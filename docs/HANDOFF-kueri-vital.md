@@ -105,7 +105,7 @@ Tips agar kueri "vital" menurut ketentuan dosen:
 - [x] Data penduduk untuk Q2 (bagian 3) tersedia di Neo4j
 - [x] Screenshot setiap kueri dari web, dengan label "Neo4j · Cypher"
 - [x] Dump graph Neo4j (dari Neo4j Desktop: Stop instance → menu ⋯ → Dump) diunggah ke Drive
-- [ ] README: daftar pustaka (4+ paper kajian tren dari PPT) dan deklarasi AI masing-masing anggota
+- [x] README: daftar pustaka (4+ paper kajian tren dari PPT) dan deklarasi AI masing-masing anggota
 - [x] Laporan LaTeX → PDF (`docs/laporan/Laporan_FP_Kelompok7/`): isi semua tanda merah `\todo{}`, kueri dan screenshot setiap anggota, link Drive
 
 ---

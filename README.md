@@ -88,6 +88,12 @@ FLASK_SECRET_KEY=<random-secret>
 python -c "import app; p=app.load_profiles()[0]; print(app.graph.error or app.graph.import_profiles(p, app.load_population()))"
 ```
 
+Alternatif tanpa impor: muat graph final dari `neo4j.dump` di [Google Drive kelompok](https://drive.google.com/drive/folders/1PFwDaW6Jv2peT_MTcYUQqOxWmzC-JFLR?usp=sharing) (folder `dump-neo4j`). Di Neo4j Desktop: Stop instance → menu ⋯ → load database dari file dump → pilih `neo4j.dump` → Start. Lewat terminal (instance dalam keadaan berhenti, `<folder-dump>` berisi `neo4j.dump`):
+
+```powershell
+neo4j-admin database load neo4j --from-path=<folder-dump> --overwrite-destination=true
+```
+
 Saat halaman kueri dibuka dan Neo4j aktif, aplikasi menyinkronkan 76 profil pendidikan serta 38 node data penduduk BPS dan menjalankan kueri Cypher pada graph tersebut. Bila Neo4j offline, hasil dihitung dari Pandas lokal. Berkas `queries/vital_queries.cypher` berisi kueri untuk demo dan pembahasan; `queries/count_graph.cypher` menghitung ukuran graph.
 
 ## Fitur
@@ -113,11 +119,25 @@ Saat halaman kueri dibuka dan Neo4j aktif, aplikasi menyinkronkan 76 profil pend
 
 ## Sumber data yang dirujuk
 
-Data penduduk: [BPS Jawa Timur, penduduk per kab/kota 2026](https://jatim.bps.go.id/id/statistics-table/3/V1ZSbFRUY3lTbFpEYTNsVWNGcDZjek53YkhsNFFUMDkjMw%3D%3D/penduduk), disimpan di `data/sumber/bps/penduduk_kabkota_jatim_2026.csv` (diakses 13 Desember 2026; belum dimuat ke graph). Data guru: [Data Induk PTK Kemendikdasmen](https://data.kemendikdasmen.go.id/data-induk/ptk/050000/jumlah-per-wilayah), snapshot 7 Desember 2026. GeoJSON peta diakses 6 Desember 2026. Popup mempertahankan atribut sumber termasuk kontak sekolah yang dipublikasikan GeoPortal. Data sekolah/murid dan data guru memiliki sumber serta waktu snapshot yang berbeda.
+Data penduduk: [BPS Jawa Timur, penduduk per kab/kota 2026](https://jatim.bps.go.id/id/statistics-table/3/V1ZSbFRUY3lTbFpEYTNsVWNGcDZjek53YkhsNFFUMDkjMw%3D%3D/penduduk), disimpan di `data/sumber/bps/penduduk_kabkota_jatim_2026.csv` (diakses 13 Desember 2026; dimuat ke graph sebagai node `DataPenduduk`). Data guru: [Data Induk PTK Kemendikdasmen](https://data.kemendikdasmen.go.id/data-induk/ptk/050000/jumlah-per-wilayah), snapshot 7 Desember 2026. GeoJSON peta diakses 6 Desember 2026. Popup mempertahankan atribut sumber termasuk kontak sekolah yang dipublikasikan GeoPortal. Data sekolah/murid dan data guru memiliki sumber serta waktu snapshot yang berbeda.
 
 ## Deklarasi penggunaan AI
 
 GitHub Copilot digunakan untuk membantu penyusunan struktur kode, antarmuka, dan pengujian awal. Claude (Claude Code) digunakan untuk membantu menyusun kueri 06, impor node Sekolah ke Neo4j, skrip pembuatan CSV dari Data Induk PTK, perbaikan dokumentasi, dan pengecekan impor Neo4j. Dataset GeoPortal bawaan merupakan snapshot sumber publik; cakupan, pemetaan kolom, pencocokan NPSN, interpretasi kebijakan, dan penjelasan akhir wajib diperiksa serta disetujui oleh anggota kelompok.
+
+## Daftar pustaka
+
+1. Undang-Undang Dasar Negara Republik Indonesia Tahun 1945, Pasal 31 ayat (1).
+2. GeoPortal Pendidikan Jawa Timur (Dapodik). Data titik SMA/SMK, diolah kelompok, diakses 6 Desember 2026. https://dapodikjatim.online/gis/data/pendidikan_PT.geojson
+3. Kementerian Pendidikan Dasar dan Menengah. Data Induk PTK per wilayah dan per satuan pendidikan, Provinsi Jawa Timur, pembaruan 7 Desember 2026. https://data.kemendikdasmen.go.id/data-induk/ptk/050000/jumlah-per-wilayah
+4. BPS Provinsi Jawa Timur. Jumlah Penduduk, Laju Pertumbuhan Penduduk, Distribusi Persentase Penduduk, Kepadatan Penduduk, Rasio Jenis Kelamin Penduduk Menurut Kabupaten/Kota di Provinsi Jawa Timur, 2026. Diakses 13 Desember 2026. https://jatim.bps.go.id/id/statistics-table/3/V1ZSbFRUY3lTbFpEYTNsVWNGcDZjek53YkhsNFFUMDkjMw%3D%3D/penduduk
+5. Muhaimin dkk. (2022). The spatial justice of school distribution in Jakarta. *Heliyon*, 8(11). https://doi.org/10.1016/j.heliyon.2022.e11369
+6. Pizzol, B., Giannotti, M., & Tomasiello, D. B. (2021). Qualifying accessibility to education to investigate spatial equity. *Journal of Transport Geography*, 96, 103199. https://doi.org/10.1016/j.jtrangeo.2021.103199
+7. Qu, K., dkk. (2024). A Survey of Knowledge Graph Approaches and Applications in Education. *Electronics*, 13(13), 2537. https://doi.org/10.3390/electronics13132537
+8. Bakari & Sidik (2025). Spatial Inequality and Accessibility of Senior High School Education in Bonebolango Regency. *Scaffolding*, 7(2). https://ejournal.insuriponorogo.ac.id/index.php/scaffolding/article/view/7526
+9. Albreiki dkk. (2024). Clustering-based knowledge graphs and entity-relation representation improves the detection of at risk students. *Education and Information Technologies*, 29. https://doi.org/10.1007/s10639-023-11938-8
+10. Serderidis dkk. (2024). d2kg: An integrated ontology for knowledge graph-based representation of government decisions and acts. *Semantic Web*, 15. https://doi.org/10.3233/SW-243535
+11. Umri dkk. (2025). EduSearch: Web Pencarian Cerdas Berbasis Semantik untuk Mencari Data Seluruh Sekolah Formal di Kota Medan. *Jurnal Minfo Polgan*, 13(2). https://jurnal.polgan.ac.id/index.php/jmp/article/view/14597
 
 ## Lisensi dan publikasi
 
