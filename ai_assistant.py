@@ -441,6 +441,10 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
         if any(term in lowered for term in ("murid per sekolah", "siswa per sekolah", "rasio sekolah")):
             return "murid_per_sekolah", "rasio murid per sekolah"
         if any(term in lowered for term in ("jumlah guru", "berapa guru", "total guru")):
+            if "swasta" in lowered:
+                return "jumlah_guru_swasta", "jumlah guru di sekolah swasta"
+            if "negeri" in lowered:
+                return "jumlah_guru_negeri", "jumlah guru di sekolah negeri"
             return "jumlah_guru_total", "jumlah guru"
         private = "swasta" in lowered
         public = "negeri" in lowered
@@ -506,6 +510,57 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
             return f"Saya tidak menemukan data sekolah yang cocok untuk **{area}** pada jenjang/status tersebut di snapshot GeoPortal."
         lines.append("Sumber: snapshot sekolah GeoPortal yang juga dipakai pada peta.")
         return "\n".join(lines)
+
+    def _format_named_school_response(self, message: str) -> Optional[str]:
+        """Return only the requested facts for an explicitly named school or NPSN."""
+        from data_service import school_rows
+
+        lowered = message.casefold()
+        records = school_rows()
+        npsn = re.search(r"\b\d{8}\b", message)
+        if npsn:
+            matches = [row for row in records if row.get("npsn") == npsn.group(0)]
+        else:
+            matches = [
+                row for row in records
+                if len(str(row.get("nama", ""))) >= 7 and str(row.get("nama", "")).casefold() in lowered
+            ]
+            if not matches:
+                for row in records:
+                    tokens = str(row.get("nama", "")).casefold().strip().split()
+                    for token_count in range(min(3, len(tokens)), 1, -1):
+                        prefix = " ".join(tokens[:token_count])
+                        if re.search(rf"\b{re.escape(prefix)}\b", lowered):
+                            matches.append(row)
+                            break
+        if not matches:
+            return None
+        if len(matches) > 1:
+            regions = self._find_mentioned_regions(lowered, list({row["nama_wilayah"] for row in matches}))
+            if regions:
+                matches = [row for row in matches if row["nama_wilayah"] in regions]
+        if len(matches) != 1:
+            names = "; ".join(f"{row['nama']} ({row['nama_wilayah']})" for row in matches[:4])
+            return f"Saya menemukan beberapa sekolah yang mirip: {names}. Sebutkan nama lengkap atau kabupaten/kotanya."
+
+        row = matches[0]
+        identity = f"**{row['nama']}** ({row['jenjang']}, {row['nama_wilayah']})"
+        if any(term in lowered for term in ("jumlah murid", "berapa murid", "jumlah siswa", "berapa siswa", "muridnya", "siswanya")):
+            return f"{identity} memiliki **{self._format_int(row['murid'])} murid** menurut snapshot GeoPortal."
+        if any(term in lowered for term in ("akreditasi", "akreditasinya")):
+            value = row.get("akreditasi") or "belum tercatat"
+            return f"Akreditasi {identity}: **{value}**."
+        if any(term in lowered for term in ("mutu", "bintang", "kualitas")):
+            value = row.get("mutu") or row.get("akreditasi") or "belum tercatat"
+            return f"Catatan mutu {identity}: **{value}**."
+        if any(term in lowered for term in ("lokasi", "koordinat", "latitude", "longitude")):
+            return f"Lokasi {identity}: latitude **{row['latitude']}**, longitude **{row['longitude']}**."
+        if any(term in lowered for term in ("status", "negeri", "swasta")):
+            return f"{identity}: status **{row['status']}**, jumlah murid **{self._format_int(row['murid'])}**."
+        return (
+            f"{identity}: **{self._format_int(row['murid'])} murid**, status **{row['status']}**, "
+            f"akreditasi **{row.get('akreditasi') or 'belum tercatat'}**, mutu **{row.get('mutu') or 'belum tercatat'}**."
+        )
 
     def _resolve_followup_message(self, message: str, history: Optional[list], region_names: list[str]) -> str:
         """Carry a clear metric/topic into short follow-ups such as 'kalau di Sidoarjo?'"""
@@ -626,12 +681,13 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
             7: lambda r: f"{r['nama_wilayah']}: porsi sekolah swasta **{self._format_ratio(r.get('porsi_sekolah_swasta_pct'))}%** dan murid swasta {self._format_ratio(r.get('porsi_murid_swasta_pct'))}%; {self._format_int(r.get('swasta_mutu_rendah', 0))} sekolah swasta bermutu rendah ({self._format_ratio(r.get('porsi_swasta_mutu_rendah_pct'))}%), dengan rata-rata {self._format_ratio(r.get('rata_bintang_swasta'))} bintang.",
             8: lambda r: f"{r['nama_wilayah']} ({r.get('jenjang', '—')}): **{r.get('nama_sekolah', '—')}** — {self._format_int(r.get('murid', r.get('jumlah_murid', 0)))} murid; wilayah berstatus {r.get('kategori_penalaran', r.get('kategori', 'Prioritas tinjauan'))}.",
         }
-        take = rows[:5] if not named_regions else rows
+        count_match = re.search(r"\b(?:top|teratas|sebutkan|tampilkan)\s*(\d{1,2})\b", user_message.casefold())
+        limit = min(int(count_match.group(1)), 20) if count_match else 5
+        take = rows[:limit] if not named_regions else rows
         lines = [f"Hasil **{names[query_id]}** dari **{query.get('source', 'data aktif')}**:", ""]
         lines.extend(f"{index}. {descriptions[query_id](row)}" for index, row in enumerate(take, start=1))
         if not named_regions and len(rows) > len(take):
-            lines.append(f"\nMenampilkan 5 dari {len(rows)} baris. Lihat tabel lengkap di **/kueri?id={query_id}**.")
-        lines.extend(["", self.DISCLAIMER])
+            lines.append(f"\nMenampilkan {len(take)} dari {len(rows)} baris. Lihat tabel lengkap di **/kueri?id={query_id}**.")
         return "\n".join(lines)
 
     @staticmethod
@@ -675,13 +731,9 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
         return f"{float(value):.1f}".replace(".", ",")
 
     def _format_region_response(self, live_data: dict, matched_regions: list[str], levels: list[str]) -> str:
-        """Build conversational response for specific kabupaten/kota mentions."""
+        """Give a compact profile only when the user explicitly requests one."""
         lines = []
-        for idx, region in enumerate(matched_regions[:2]):
-            if idx == 0:
-                lines.append(f"Halo! Saya sudah cek data untuk **{region}** nih. Ini gambaran layanan pendidikannya:")
-            else:
-                lines.append(f"Sekalian juga ini data untuk **{region}**:")
+        for region in matched_regions[:2]:
             for level in levels:
                 level_data = live_data["levels"][level]
                 classified = level_data["classified"]
@@ -690,33 +742,12 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
                 if row_df.empty:
                     continue
                 row = row_df.iloc[0]
-                mps = self._format_ratio(row["murid_per_sekolah"])
-                mpg = self._format_ratio(row["murid_per_guru"])
-                bench_s = self._format_ratio(benchmarks["murid_per_sekolah"])
-                bench_g = self._format_ratio(benchmarks["murid_per_guru"])
                 lines.append(
-                    f"- Untuk **{level}**, posisinya masuk kategori **{row['kategori']}** ({row['alasan']}). "
-                    f"Total ada **{self._format_int(row['jumlah_sekolah_total'])}** sekolah "
-                    f"({self._format_int(row['jumlah_sekolah_negeri'])} negeri dan "
-                    f"{self._format_int(row['jumlah_sekolah_swasta'])} swasta) dengan "
-                    f"**{self._format_int(row['jumlah_murid_total'])}** murid dan "
-                    f"**{self._format_int(row['jumlah_guru_total'])}** guru. "
-                    f"Rata-ratanya sekitar **{mps}** murid/sekolah (acuan provinsi {bench_s}) "
-                    f"dan **{mpg}** murid/guru (acuan provinsi {bench_g})."
+                    f"**{region} · {level}**: {self._format_int(row['jumlah_sekolah_total'])} sekolah, "
+                    f"{self._format_int(row['jumlah_murid_total'])} murid, {self._format_int(row['jumlah_guru_total'])} guru; "
+                    f"kategori **{row['kategori']}**."
                 )
-            lines.append("")
-
-        if len(matched_regions) > 2:
-            others = ", ".join(matched_regions[2:])
-            lines.append(
-                f"Oh iya, ada wilayah lain yang namanya mirip juga: {others}. "
-                "Kalau yang kamu maksud salah satunya, sebutin lengkap (misalnya Kota atau Kabupaten) ya!\n"
-            )
-
-        lines.append(self.DISCLAIMER)
-        lines.append("")
-        lines.append("Kalau mau bandingin sama daerah lain di Jawa Timur, tinggal bilang aja ya!")
-        return "\n".join(lines).strip()
+        return "\n".join(lines) if lines else "Profil wilayah itu belum ada di data aktif."
 
     def _format_region_metric_response(
         self, live_data: dict, matched_regions: list[str], levels: list[str], metric: tuple[str, str]
@@ -749,7 +780,6 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
                 lines.append(line)
         if len(lines) == 2:
             lines.append("Angka untuk wilayah tersebut belum tersedia di data aktif.")
-        lines.extend(["", self.DISCLAIMER])
         return "\n".join(lines)
 
     def _format_region_classification_response(
@@ -774,73 +804,75 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
                 )
         if len(lines) == 2:
             lines.append("Klasifikasi untuk wilayah tersebut belum tersedia di data aktif.")
-        lines.extend(["", self.DISCLAIMER])
         return "\n".join(lines)
 
-    def _format_classification_response(self, live_data: Optional[dict], levels: list[str]) -> str:
-        """Explain classification methodology and list Priority Tinjauan regions conversationally."""
-        lines = [
-            "Halo! Jadi gini cara EduGraph Jatim mengelompokkan kondisi 38 kabupaten/kota:",
-            "- **Prioritas tinjauan**: kalau murid per sekolah dan murid per guru sama-sama lebih tinggi dari rata-rata tertimbang provinsi.",
-            "- **Perlu ditinjau**: kalau baru satu indikator aja yang lewat dari acuan provinsi.",
-            "- **Pemantauan**: kalau kedua indikatornya masih di bawah atau pas di acuan provinsi.",
-            "",
-        ]
+    def _format_classification_response(
+        self, live_data: Optional[dict], levels: list[str], user_message: str = ""
+    ) -> str:
+        """Answer the requested classification fact, count, or list without mixing them."""
+        text = user_message.casefold()
+        if "perlu ditinjau" in text:
+            category = "Perlu ditinjau"
+        elif "pemantauan" in text:
+            category = "Pemantauan"
+        else:
+            category = "Prioritas tinjauan"
+        is_count = any(term in text for term in ("berapa", "jumlah", "banyaknya", "ada berapa"))
+        asks_list = any(term in text for term in ("wilayah mana", "daerah mana", "sebutkan", "daftar", "wilayah apa")) or "wilayah" in text
+        if not live_data:
+            return "Data klasifikasi belum bisa dimuat sekarang."
 
-        if live_data:
-            for level in levels:
-                level_data = live_data["levels"][level]
-                classified = level_data["classified"]
-                benchmarks = level_data["benchmarks"]
-                priority_df = classified[classified["kategori"] == "Prioritas tinjauan"].sort_values(
-                    "murid_per_sekolah", ascending=False
-                )
-                review_count = int((classified["kategori"] == "Perlu ditinjau").sum())
-                monitor_count = int((classified["kategori"] == "Pemantauan").sum())
-                lines.append(
-                    f"Nah, dari data **{level}** yang ada sekarang (acuan provinsi {self._format_ratio(benchmarks['murid_per_sekolah'])} murid/sekolah "
-                    f"dan {self._format_ratio(benchmarks['murid_per_guru'])} murid/guru), ada **{len(priority_df)}** wilayah yang masuk **Prioritas tinjauan**, "
-                    f"**{review_count}** wilayah **Perlu ditinjau**, dan **{monitor_count}** wilayah **Pemantauan**."
-                )
-                if not priority_df.empty:
-                    top_names = [
-                        f"{r['nama_wilayah']} ({self._format_ratio(r['murid_per_sekolah'])} m/sek, {self._format_ratio(r['murid_per_guru'])} m/guru)"
-                        for _, r in priority_df.head(6).iterrows()
-                    ]
-                    extra = f", dan masih ada {len(priority_df) - 6} wilayah lainnya" if len(priority_df) > 6 else ""
-                    lines.append(f"Beberapa daerah Prioritas tinjauan {level} teratasnya: {'; '.join(top_names)}{extra}.")
-                lines.append("")
-
-        lines.append(self.DISCLAIMER)
-        lines.append("")
-        lines.append("Ada kabupaten atau kota tertentu yang pengen kamu cek detailnya?")
-        return "\n".join(lines).strip()
-
-    def _format_formula_response(self, live_data: Optional[dict], levels: list[str]) -> str:
-        """Explain ratio formulas and weighted provincial benchmarks conversationally."""
-        lines = [
-            "Halo! Cara hitungnya nggak ribet kok, begini kira-kira gambarannya:",
-            "- **Murid per sekolah** dihitung dari jumlah murid total / jumlah sekolah total.",
-            "- **Murid per guru** dihitung dari jumlah murid total / jumlah guru total.",
-            "- **Pembanding provinsi** itu rata-rata tertimbang se-Jawa Timur (total semua murid di provinsi dibagi total sekolah atau total guru di provinsi), jadi bobotnya adil sesuai ukuran tiap daerah.",
-            "- Dari situ tinggal dilihat: kalau dua-duanya lewat acuan masuk **Prioritas tinjauan**, kalau cuma satu jadi **Perlu ditinjau**, dan kalau aman semua masuk **Pemantauan**.",
-        ]
-        if live_data:
-            lines.append("")
-            lines.append("Kalau lihat angka acuan provinsi saat ini:")
-            for level in levels:
-                b = live_data["levels"][level]["benchmarks"]
-                lines.append(
-                    f"- Untuk **{level}**: **{self._format_ratio(b['murid_per_sekolah'])}** murid/sekolah dan "
-                    f"**{self._format_ratio(b['murid_per_guru'])}** murid/guru."
-                )
-        lines.extend(["", self.DISCLAIMER, "", "Kalau mau contoh perhitungan untuk daerah tertentu, kasih tahu aja namanya ya!"])
+        lines = []
+        for level in levels:
+            classified = live_data["levels"][level]["classified"]
+            selected = classified[classified["kategori"] == category]
+            if is_count:
+                lines.append(f"**{level} · {category}: {len(selected)} wilayah.**")
+            elif asks_list:
+                count_match = re.search(r"\b(?:top|teratas|sebutkan|tampilkan)\s*(\d{1,2})\b", text)
+                limit = min(int(count_match.group(1)), 20) if count_match else 10
+                selected = selected.sort_values("murid_per_sekolah", ascending=False)
+                total = len(selected)
+                names = ", ".join(selected.head(limit)["nama_wilayah"].astype(str).tolist())
+                suffix = f"; menampilkan {min(limit, total)} dari {total}" if total > limit else ""
+                lines.append(f"**{level} · {category}**: {names or 'tidak ada'}{suffix}.")
+            else:
+                if category == "Prioritas tinjauan":
+                    rule = "murid/sekolah dan murid/guru sama-sama di atas acuan provinsi tertimbang"
+                elif category == "Perlu ditinjau":
+                    rule = "tepat satu dari dua rasio (murid/sekolah atau murid/guru) di atas acuan provinsi"
+                else:
+                    rule = "kedua rasio tidak melampaui acuan provinsi"
+                lines.append(f"**{category}** berarti {rule}. Untuk {level}, ada **{len(selected)} wilayah** pada data aktif.")
         return "\n".join(lines)
+
+    def _format_formula_response(
+        self, live_data: Optional[dict], levels: list[str], user_message: str = ""
+    ) -> str:
+        """Explain only the calculation named in the question."""
+        text = user_message.casefold()
+        if any(term in text for term in ("guru", "beban guru")):
+            metric, formula = "murid per guru", "jumlah murid total ÷ jumlah guru total"
+        elif any(term in text for term in ("penduduk", "1.000", "1000")):
+            metric, formula = "murid per 1.000 penduduk", "(jumlah murid SMA + jumlah murid SMK) ÷ jumlah penduduk BPS × 1.000"
+        elif "sekolah" in text:
+            metric, formula = "murid per sekolah", "jumlah murid total ÷ jumlah sekolah total"
+        else:
+            metric, formula = "pembanding provinsi tertimbang", "total murid seluruh wilayah ÷ total sekolah (atau total guru) seluruh Jawa Timur"
+        result = f"**Rumus {metric}:** {formula}."
+        if live_data and metric in ("murid per guru", "murid per sekolah"):
+            for level in levels:
+                benchmark = live_data["levels"][level]["benchmarks"].get(metric.replace(" ", "_"))
+                if benchmark is not None:
+                    result += f" Acuan {level} saat ini: **{self._format_ratio(benchmark)}**."
+        return result
 
     def _format_ranking_response(self, live_data: dict, text_lower: str, levels: list[str]) -> str:
-        """Return top or bottom 5 regions by ratio or pupil count conversationally."""
+        """Return only the requested ranking metric, direction, and number of rows."""
         ascending = any(kw in text_lower for kw in ("terendah", "paling rendah", "terkecil", "paling kecil", "tersedikit"))
         direction_label = "paling rendah" if ascending else "paling tinggi"
+        count_match = re.search(r"\b(?:top|teratas|sebutkan|tampilkan)\s*(\d{1,2})\b", text_lower)
+        limit = min(int(count_match.group(1)), 20) if count_match else 5
 
         if any(term in text_lower for term in ("per 1.000", "per 1000", "penduduk")):
             vital = live_data["vital_queries"].get(2, {})
@@ -850,10 +882,11 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
                 rows = sorted(rows, key=lambda row: row.get("murid_per_1000_penduduk", 0), reverse=True)
             metric = "murid_per_1000_penduduk"
             metric_label = "murid per 1.000 penduduk"
-            lines = [f"Berikut 5 wilayah dengan **{metric_label} {direction_label}**:", ""]
-            for idx, row in enumerate(rows[:5], start=1):
+            direction_label = "paling rendah" if ascending else "paling tinggi"
+            lines = [f"**{limit} wilayah {metric_label} {direction_label}:**"]
+            for idx, row in enumerate(rows[:limit], start=1):
                 lines.append(f"{idx}. {row.get('nama_wilayah')}: **{self._format_ratio(row.get(metric))}**")
-            lines.extend(["", self.DISCLAIMER, "", "Rincian ada di **Kueri Vital (/kueri?id=2)**."])
+            lines.append("Sumber penduduk: BPS 2026. Rincian: **/kueri?id=2**.")
             return "\n".join(lines)
         if "sekolah" in text_lower and any(word in text_lower for word in ("jumlah", "banyak", "terbanyak", "tertinggi", "terendah")):
             metric = "jumlah_sekolah_total"
@@ -876,12 +909,12 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
             level_data = live_data["levels"][level]
             classified = level_data["classified"]
             benchmarks = level_data["benchmarks"]
-            valid = classified[classified[metric].notna()].sort_values(metric, ascending=ascending).head(5)
+            valid = classified[classified[metric].notna()].sort_values(metric, ascending=ascending).head(limit)
 
             bench_text = ""
             if metric in benchmarks:
                 bench_text = f" (acuan provinsinya {self._format_ratio(benchmarks[metric])})"
-            lines.append(f"Untuk jenjang **{level}**{bench_text}:")
+            lines.append(f"**{limit} wilayah {metric_label} {direction_label} · {level}**{bench_text}:")
             for idx, (_, row) in enumerate(valid.iterrows(), start=1):
                 if metric == "jumlah_murid_total":
                     val = self._format_int(row[metric]) + " murid"
@@ -891,12 +924,8 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
                     val = self._format_int(row[metric]) + " guru"
                 else:
                     val = self._format_ratio(row[metric])
-                lines.append(f"{idx}. {row['nama_wilayah']}: **{val}** — status {row['kategori']}")
+                lines.append(f"{idx}. {row['nama_wilayah']}: **{val}**")
             lines.append("")
-
-        lines.append(self.DISCLAIMER)
-        lines.append("")
-        lines.append("Kalau mau lihat rincian salah satu wilayah di atas, langsung sebutin aja namanya ya!")
         return "\n".join(lines).strip()
 
     def _chat_builtin(self, user_message: str, conversation_history: Optional[list] = None) -> dict:
@@ -914,6 +943,10 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
         if live_data:
             region_names = live_data["levels"]["SMA"]["analysis"]["regions"]
             matched_regions = self._find_mentioned_regions(text, region_names)
+            if any(term in text for term in ("smn", "sman", "smks", "smkn", "npsn")) or re.search(r"\b\d{8}\b", text):
+                school_answer = self._format_named_school_response(user_message)
+                if school_answer:
+                    return {"response": school_answer, "error": None}
             if self._is_school_ranking_request(text):
                 count_match = re.search(r"\b(?:top|teratas|sebutkan|tampilkan)\s*(\d{1,2})\b", text)
                 limit = min(int(count_match.group(1)), 10) if count_match else 1
@@ -938,8 +971,14 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
                         "response": self._format_region_classification_response(live_data, matched_regions, levels),
                         "error": None,
                     }
+                if any(kw in text for kw in ("profil", "ringkasan", "gambaran")):
+                    return {"response": self._format_region_response(live_data, matched_regions, levels), "error": None}
+                region_text = " atau ".join(matched_regions[:2])
                 return {
-                    "response": self._format_region_response(live_data, matched_regions, levels),
+                    "response": (
+                        f"Detail **{region_text}** yang dicari belum jelas. Pilih satu: jumlah murid, sekolah, guru, "
+                        "rasio murid/sekolah, rasio murid/guru, atau status Prioritas tinjauan."
+                    ),
                     "error": None,
                 }
 
@@ -948,34 +987,31 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
             return {"response": self._answer_vital_query(user_message, vital_id, live_data), "error": None}
 
         if any(kw in text for kw in ("prioritas", "ditinjau", "pemantauan", "klasifikasi", "kategori", "penalaran")):
-            return {"response": self._format_classification_response(live_data, levels), "error": None}
+            return {"response": self._format_classification_response(live_data, levels, user_message), "error": None}
 
         if any(kw in text for kw in ("rumus", "metode", "perhitungan", "menghitung", "formula", "pembanding", "acuan", "tertimbang")):
-            return {"response": self._format_formula_response(live_data, levels), "error": None}
+            return {"response": self._format_formula_response(live_data, levels, user_message), "error": None}
 
         if live_data and any(kw in text for kw in ("tertinggi", "terbanyak", "terbesar", "terendah", "paling", "ranking", "peringkat", "rasio")):
             return {"response": self._format_ranking_response(live_data, text, levels), "error": None}
 
         if any(kw in text for kw in ("export", "ekspor", "csv", "geojson", "download", "unduh")):
+            if "geojson" in text:
+                detail = "Pilih GeoJSON untuk mengunduh titik sekolah beserta geometri koordinatnya."
+            elif "csv" in text:
+                detail = "Pilih CSV untuk mengunduh tabel sekolah yang mengikuti filter jenjang, status, wilayah, dan pencarian."
+            else:
+                detail = "Di halaman Peta, terapkan filter yang diinginkan lalu pilih Export dan format CSV atau GeoJSON."
             return {
-                "response": (
-                    "Mau ambil datanya buat diolah lagi? Gampang banget kok!\n\n"
-                    "- Kalau butuh data titik sekolah beserta koordinatnya, buka halaman **Peta (/peta)**, atur filter jenjang, status, wilayah, atau pencarian sekolah, terus klik tombol **Export** dan pilih **CSV** atau **GeoJSON**.\n"
-                    "- Kalau butuh tabel rekap per kabupaten/kota, tinggal masuk ke **Dashboard (/dashboard)**, sesuaikan filternya, lalu unduh ringkasan **CSV** dari sana.\n\n"
-                    f"{self.DISCLAIMER}\n\n"
-                    "Kabari aja kalau ada menu yang belum ketemu ya!"
-                ),
+                "response": f"{detail} Halaman: **/peta**.",
                 "error": None,
             }
 
         if any(kw in text for kw in ("peta", "map", "leaflet", "titik", "lokasi", "cluster", "zoom")):
             return {
                 "response": (
-                    "Di halaman **Peta Interaktif (/peta)**, kamu bisa lihat sebaran **3.683 titik sekolah** SMA dan SMK se-Jawa Timur yang otomatis terkelompok (cluster) biar gampang dilihat.\n\n"
-                    "Kamu tinggal pilih filter **Jenjang**, **Status**, **Kabupaten/Kota**, atau ketik langsung nama sekolah maupun kecamatannya di kolom pencarian. "
-                    "Kalau klik titik sekolah atau kartunya, peta bakal langsung zoom ke lokasi lengkap sama NPSN, akreditasi, dan jumlah muridnya — plus bisa langsung di-export ke **CSV** atau **GeoJSON**.\n\n"
-                    f"{self.DISCLAIMER}\n\n"
-                    "Lagi nyari sekolah di daerah mana nih?"
+                    "Di **Peta Interaktif (/peta)**, pilih jenjang, status, atau kabupaten/kota untuk menyaring titik sekolah. "
+                    "Pilih satu titik untuk melihat nama sekolah, NPSN, jumlah murid, dan catatan mutu."
                 ),
                 "error": None,
             }
@@ -994,24 +1030,18 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
             }
 
         if any(kw in text for kw in ("dashboard", "cara", "pakai", "gunakan", "fitur", "panduan", "bantuan", "tentang", "edugraph", "sumber", "dataset")):
-            summary_note = ""
-            if live_data:
-                sma_s = live_data["levels"]["SMA"]["analysis"]["summary"]
-                smk_s = live_data["levels"]["SMK"]["analysis"]["summary"]
-                summary_note = (
-                    f"\n\nSekilas info data aktif se-Jawa Timur saat ini:\n"
-                    f"- **SMA**: {self._format_int(sma_s['schools'])} sekolah, {self._format_int(sma_s['pupils'])} murid, dan {self._format_int(sma_s['teachers'])} guru.\n"
-                    f"- **SMK**: {self._format_int(smk_s['schools'])} sekolah, {self._format_int(smk_s['pupils'])} murid, dan {self._format_int(smk_s['teachers'])} guru."
-                )
+            if "dashboard" in text:
+                return {"response": "**Dashboard (/dashboard)** menampilkan ringkasan indikator, perbandingan SMA/SMK, dan klasifikasi per kabupaten/kota.", "error": None}
+            if "sumber" in text or "dataset" in text:
+                return {"response": "Data profil murid/guru berasal dari Data Induk PTK; data sekolah, status, lokasi, dan mutu berasal dari snapshot GeoPortal. Kueri vital memakai Neo4j saat tersambung.", "error": None}
+            if "skema" in text or "graph" in text or "neo4j" in text:
+                state = "tersambung" if live_data and live_data["vital_queries"].get(1, {}).get("source") == "Neo4j" else "tidak tersambung; mode lokal aktif"
+                return {"response": f"Neo4j saat ini **{state}**. Struktur graph dapat dilihat di **/skema**.", "error": None}
+            if "fitur" in text or "edugraph" in text or "tentang" in text:
+                return {"response": "EduGraph Jatim menyediakan Dashboard (/dashboard), Peta Interaktif (/peta), Kueri Vital (/kueri), dan Policy Brief (/laporan) untuk data SMA/SMK di Jawa Timur.", "error": None}
             return {
                 "response": (
-                    "Halo, dengan saya EduGraph Assistant! Biar langsung kebayang, ini ringkasan cara pakai platform EduGraph Jatim:\n"
-                    "- **Dashboard (/dashboard)**: Paling pas buat lihat ringkasan angka, grafik perbandingan antar wilayah, klasifikasi wilayah, dan unduh rekap CSV.\n"
-                    "- **Peta Interaktif (/peta)**: Buat lihat lokasi 3.683 sekolah, cari nama sekolah/kecamatan, lalu export ke CSV atau GeoJSON.\n"
-                    "- **Kueri Vital (/kueri)**: Pilih satu dari delapan analisis hasil kerja semua anggota kelompok; hasil dapat dibaca langsung dalam tabel.\n"
-                    "- **Skema (/skema)**: Buat cek struktur Knowledge Graph beserta sumber datanya dari GeoPortal Dapodik dan Data Induk PTK Kemendikdasmen."
-                    f"{summary_note}\n\n{self.DISCLAIMER}\n\n"
-                    "Kamu lagi pengen eksplor bagian yang mana dulu nih?"
+                    "Sebutkan menu atau data yang ingin dibantu: Dashboard, Peta, Kueri Vital, Policy Brief, atau ekspor."
                 ),
                 "error": None,
             }
@@ -1028,29 +1058,14 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
         if re.search(r"^(halo+|hai+|hi+|hello+|hey+|permisi|assalamualaikum|selamat\s+(pagi|siang|sore|malam))\b", text):
             return {
                 "response": (
-                    "Halo, dengan saya EduGraph Assistant! Ada yang bisa saya bantu cek hari ini?\n\n"
-                    "Saya siap nemenin kamu baca data SMA dan SMK di 38 kabupaten/kota Jawa Timur. "
-                    "Kamu tinggal tanya aja pakai bahasa santai, misalnya:\n"
-                    "- \"Gimana data sekolah di Kota Surabaya?\"\n"
-                    "- \"Daerah mana aja yang masuk prioritas tinjauan SMA?\"\n"
-                    "- \"Wilayah mana yang rasio murid per gurunya paling tinggi?\"\n"
-                    "- \"Cara export data peta ke CSV gimana ya?\"\n\n"
-                    "Silakan ketik aja yang lagi kamu cari!"
+                    "Halo! Tulis data yang ingin dicari, misalnya jumlah murid SMA di Surabaya atau sekolah SMK dengan murid terbanyak di Mojokerto."
                 ),
                 "error": None,
             }
 
         return {
             "response": (
-                "Halo, dengan saya EduGraph Assistant! Hmm, pertanyaan barusan sepertinya agak di luar data yang saya pegang nih, "
-                "atau coba tuliskan dengan kalimat yang sedikit lebih spesifik ya.\n\n"
-                "Sebagai gambaran, saya bisa bantu jawab hal-hal kayak gini:\n"
-                "- \"Cek profil Kota Surabaya\" atau \"Data SMK Kabupaten Malang\"\n"
-                "- \"Wilayah prioritas tinjauan SMA\"\n"
-                "- \"Wilayah dengan rasio murid per guru SMK tertinggi\"\n"
-                "- \"Jelaskan metode klasifikasi wilayah\"\n"
-                "- \"Bagaimana cara export data peta?\"\n\n"
-                "Kira-kira lagi mau cek yang mana dulu?"
+                "Saya belum menemukan metrik yang dimaksud. Sebutkan satu hal yang ingin dicari—misalnya jumlah murid, jumlah sekolah, rasio murid/guru, status prioritas, atau nama sekolah—dan wilayah/jenjangnya."
             ),
             "error": None,
         }
