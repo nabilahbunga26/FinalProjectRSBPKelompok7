@@ -358,12 +358,13 @@ def schema():
         ("ProfilLayanan", "ProfilLayananSMA / ProfilLayananSMK", "12 atribut kapasitas dan identitas"),
         ("PeriodePendidikan", "PeriodeData", "periode"),
         ("SumberData", "SumberGeoPortal / SumberDataIndukPTK", "nama, URL, tanggalAkses, statusVerifikasi"),
+        ("DataPenduduk", "Penduduk kabupaten/kota BPS", "kodeWilayah, jumlahPenduduk, tahun, sumber, URL"),
         ("Indikator", "RasioMuridPerSekolah / RasioMuridPerGuru", "nilai, rumus, satuan"),
         ("HasilAnalisis", "PrioritasTinjauan / PerluDitinjau / Pemantauan", "kategori, indikatorPemicu, nilaiAcuan, waktuAnalisis"),
         ("Sekolah", "SekolahSMA / SekolahSMK", "NPSN, nama, status, akreditasi, mutu, bintang, murid"),
         ("Koordinat", "Titik GeoPortal per sekolah", "latitude, longitude, tanggalPembaruan"),
     ]
-    relations = ["BAGIAN_DARI", "MEMILIKI_PROFIL", "UNTUK_JENJANG", "UNTUK_PERIODE", "SUMBER_DARI", "MEMILIKI_INDIKATOR", "DIKLASIFIKASIKAN_SEBAGAI", "MELIPUTI_WILAYAH", "MEREPRESENTASIKAN_PERIODE", "BERADA_DI", "BERJENJANG", "MEMILIKI_KOORDINAT"]
+    relations = ["BAGIAN_DARI", "MEMILIKI_PROFIL", "MEMILIKI_DATA_PENDUDUK", "UNTUK_JENJANG", "UNTUK_PERIODE", "SUMBER_DARI", "MEMILIKI_INDIKATOR", "DIKLASIFIKASIKAN_SEBAGAI", "MELIPUTI_WILAYAH", "MEREPRESENTASIKAN_PERIODE", "BERADA_DI", "BERJENJANG", "MEMILIKI_KOORDINAT"]
     return render_template("schema.html", page="schema", labels=labels, relations=relations, dataset_mode=dataset_mode, graph=graph, graph_counts=graph_counts, profiles=len(profiles))
 
 
