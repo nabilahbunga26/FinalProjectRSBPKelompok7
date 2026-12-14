@@ -10,6 +10,7 @@ import os
 import re
 from typing import Optional
 
+import pandas as pd
 import requests
 
 
@@ -180,6 +181,18 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
         Returns:
             dict with 'response' and 'error' keys
         """
+        explicit = re.search(r"\b(?:q|kueri|query)\s*0?([1-8])\b", user_message.casefold())
+        if explicit:
+            return {"response": self._answer_vital_query(user_message, int(explicit.group(1))), "error": None}
+        if any(word in user_message.casefold() for word in ("kueri vital", "semua kueri vital", "daftar kueri")):
+            return {"response": self._answer_vital_query(user_message, 0), "error": None}
+        if self.provider == "builtin":
+            return self._chat_builtin(user_message, conversation_history)
+        if self._detect_region_metric(user_message) or any(
+            term in user_message.casefold()
+            for term in ("murid", "siswa", "guru", "sekolah", "sma", "smk", "kabupaten", "kota", "wilayah", "prioritas", "rasio", "penduduk", "mutu", "akreditasi")
+        ):
+            return self._chat_builtin(user_message, conversation_history)
         vital_id = self._detect_vital_query(user_message)
         if vital_id is not None:
             return {"response": self._answer_vital_query(user_message, vital_id), "error": None}
@@ -362,8 +375,11 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
         """Lazily load EduGraph dataset summaries and classifications without failing."""
         try:
             from data_service import classify_profiles, dashboard_analysis, load_profiles, query_results
+            from app import POPULATION_YEAR, graph, sync_graph_data
 
             profiles, dataset_mode = load_profiles()
+            period = str(profiles["periode_data"].iloc[0]) if not profiles.empty else ""
+            graph_ready = bool(graph.connected and sync_graph_data(profiles))
             levels = {}
             for level in ("SMA", "SMK"):
                 classified, benchmarks = classify_profiles(profiles, level)
@@ -377,7 +393,14 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
             for query_id in range(1, 9):
                 query_level = "SMK" if query_id == 4 else "SMA"
                 result, detail = query_results(profiles, query_level, query_id)
-                vital_queries[query_id] = {"rows": result.to_dict(orient="records"), "detail": detail}
+                rows = result.to_dict(orient="records")
+                source = "Pandas"
+                if graph_ready:
+                    graph_rows = graph.run_vital_query(query_id, query_level, period, POPULATION_YEAR)
+                    if graph_rows is not None:
+                        rows = graph_rows
+                        source = "Neo4j"
+                vital_queries[query_id] = {"rows": rows, "detail": detail, "source": source}
             return {"dataset_mode": dataset_mode, "levels": levels, "vital_queries": vital_queries}
         except Exception:
             return None
@@ -391,25 +414,93 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
             return int(explicit.group(1))
         if any(word in lowered for word in ("kueri vital", "semua kueri vital", "daftar kueri")):
             return 0
-        if "swasta" in lowered and any(word in lowered for word in ("mutu", "bergantung", "ketergantungan", "porsi")):
+        if "smk" in lowered and "sma" in lowered and any(word in lowered for word in ("rasio", "perbandingan", "berbeda", "beda", "komposisi")) and not any(word in lowered for word in ("penduduk", "1.000", "1000")):
+            return 4
+        if "guru" in lowered and any(word in lowered for word in ("murid", "siswa", "beban", "rasio", "per guru", "satu guru", "ditangani", "menangani")):
+            return 3
+        if "swasta" in lowered and any(word in lowered for word in ("mutu", "bergantung", "ketergantungan", "porsi", "murid", "sekolah", "berapa", "terbanyak")):
             return 7
-        if any(word in lowered for word in ("sekolah negeri", "sekolah milik pemerintah")) and any(word in lowered for word in ("prioritas", "murid terbanyak", "terpadat")):
+        if any(word in lowered for word in ("sekolah negeri", "sekolah milik pemerintah", "sma negeri", "smk negeri")) and any(word in lowered for word in ("prioritas", "murid terbanyak", "terpadat", "paling banyak", "paling ramai")):
             return 8
-        if any(word in lowered for word in ("mutu rendah", "bintang 1", "akreditasi c", "pembinaan mutu")):
+        if any(word in lowered for word in ("mutu rendah", "kualitas rendah", "kualitas buruk", "bintang 1", "bintang 2", "akreditasi c", "pembinaan mutu")):
             return 6
         if "prioritas" in lowered and any(word in lowered for word in ("pemicu", "indikator", "masuk kategori", "penalaran")):
             return 5
         if any(word in lowered for word in ("per 1.000", "per 1000", "penduduk", "kepadatan murid")):
             return 2
-        if "smk" in lowered and "sma" in lowered and any(word in lowered for word in ("rasio", "perbandingan", "berbeda")):
-            return 4
-        if "guru" in lowered and any(word in lowered for word in ("paling banyak", "tertinggi", "rasio", "satu guru")):
-            return 3
         if "sekolah" in lowered and "murid" in lowered and any(word in lowered for word in ("rerata", "rata-rata", "dibanding", "per sekolah")):
             return 1
         return None
 
-    def _answer_vital_query(self, user_message: str, query_id: int) -> str:
+    @staticmethod
+    def _detect_region_metric(text: str) -> Optional[tuple[str, str]]:
+        """Map a region question to one requested measure instead of returning a broad profile."""
+        lowered = text.casefold()
+        if any(term in lowered for term in ("murid per guru", "siswa per guru", "beban guru")):
+            return "murid_per_guru", "rasio murid per guru"
+        if any(term in lowered for term in ("murid per sekolah", "siswa per sekolah", "rasio sekolah")):
+            return "murid_per_sekolah", "rasio murid per sekolah"
+        if any(term in lowered for term in ("jumlah guru", "berapa guru", "total guru")):
+            return "jumlah_guru_total", "jumlah guru"
+        private = "swasta" in lowered
+        public = "negeri" in lowered
+        if any(term in lowered for term in ("jumlah sekolah", "berapa sekolah", "total sekolah", "banyak sekolah")):
+            if private:
+                return "jumlah_sekolah_swasta", "jumlah sekolah swasta"
+            if public:
+                return "jumlah_sekolah_negeri", "jumlah sekolah negeri"
+        if any(term in lowered for term in ("jumlah murid", "berapa murid", "total murid", "jumlah siswa", "berapa siswa", "total siswa")):
+            if private:
+                return "jumlah_murid_swasta", "jumlah murid di sekolah swasta"
+            if public:
+                return "jumlah_murid_negeri", "jumlah murid di sekolah negeri"
+        if any(term in lowered for term in ("jumlah sekolah", "berapa sekolah", "total sekolah", "banyak sekolah")):
+            return "jumlah_sekolah_total", "jumlah sekolah"
+        if any(term in lowered for term in ("jumlah murid", "berapa murid", "total murid", "jumlah siswa", "berapa siswa", "total siswa")):
+            return "jumlah_murid_total", "jumlah murid"
+        return None
+
+    def _resolve_followup_message(self, message: str, history: Optional[list], region_names: list[str]) -> str:
+        """Carry a clear metric/topic into short follow-ups such as 'kalau di Sidoarjo?'"""
+        if not history or len(message.split()) > 8:
+            return message
+        previous = next(
+            (str(item.get("content", "")).strip() for item in reversed(history)
+             if isinstance(item, dict) and item.get("role") == "user" and item.get("content")),
+            "",
+        )
+        if not previous:
+            return message
+        old_lower, new_lower = previous.casefold(), message.casefold()
+        intent_words = ("murid", "siswa", "guru", "sekolah", "rasio", "prioritas", "mutu", "akreditasi", "penduduk", "kueri", "q1", "q2", "q3", "q4", "q5", "q6", "q7", "q8")
+        if not any(word in old_lower for word in intent_words):
+            return message
+
+        current_regions = self._find_mentioned_regions(new_lower, region_names)
+        previous_regions = self._find_mentioned_regions(old_lower, region_names)
+        base = previous
+        for region in sorted(previous_regions if current_regions else [], key=len, reverse=True):
+            for variant in (region, region.removeprefix("Kabupaten "), region.removeprefix("Kota ")):
+                if variant:
+                    base = re.sub(re.escape(variant), " ", base, flags=re.IGNORECASE)
+
+        new_level = "SMK" if re.search(r"\bsmk\b", new_lower) and not re.search(r"\bsma\b", new_lower) else (
+            "SMA" if re.search(r"\bsma\b", new_lower) and not re.search(r"\bsmk\b", new_lower) else None
+        )
+        if new_level:
+            base = re.sub(r"\b(?:SMA|SMK)\b", " ", base, flags=re.IGNORECASE)
+
+        is_region_followup = bool(current_regions) and (
+            len(message.split()) <= 7 or any(word in new_lower for word in ("bagaimana dengan", "kalau di", "terus di", "gimana di"))
+        )
+        is_short_continuation = len(message.split()) <= 4 and any(
+            word in new_lower for word in ("terus", "kalau", "yang", "itu", "mutunya", "pemicunya", "detailnya", "angkanya")
+        )
+        if is_region_followup or is_short_continuation or (new_level and len(message.split()) <= 4):
+            return f"{base.strip()} {message}".strip()
+        return message
+
+    def _answer_vital_query(self, user_message: str, query_id: int, live_data: Optional[dict] = None) -> str:
         """Answer vital-query prompts from the same live dataset as the website."""
         names = {
             1: "Murid per sekolah dibanding rerata provinsi",
@@ -434,23 +525,49 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
                 "8. Sekolah negeri terpadat di wilayah prioritas (Callista).\n\n"
                 "Pilih pertanyaan di menu kiri untuk melihat tabel hasil."
             )
-        live = self._load_live_data()
+        live = live_data or self._load_live_data()
         if not live or query_id not in live.get("vital_queries", {}):
             return "Data kueri vital belum bisa dimuat sekarang. Coba buka halaman **Kueri Vital (/kueri)** untuk melihat hasilnya."
         query = live["vital_queries"][query_id]
         rows = query["rows"]
         detail = query.get("detail") or {}
-        if detail.get("unavailable"):
+        if detail.get("unavailable") and not rows:
             return (
                 f"Untuk **{names[query_id]}**, data pendukung belum tersedia pada dataset aktif. "
                 f"{detail.get('insight', '')} Rincian kueri: **/kueri?id={query_id}**."
             )
-        region_names = [row.get("nama_wilayah", "") for row in rows]
-        matched = self._find_mentioned_regions(user_message.casefold(), region_names)
-        if matched:
-            matched_set = set(matched)
+        region_names = live["levels"]["SMA"]["analysis"]["regions"]
+        named_regions = self._find_mentioned_regions(user_message.casefold(), region_names)
+        if query_id == 2 and any(word in user_message.casefold() for word in ("tertinggi", "paling tinggi", "terbesar", "paling banyak")):
+            rows = sorted(rows, key=lambda row: row.get("murid_per_1000_penduduk", 0), reverse=True)
+        if named_regions:
+            matched_set = set(named_regions)
             rows = [row for row in rows if row.get("nama_wilayah") in matched_set]
+        lowered = user_message.casefold()
+        wants_low = any(word in lowered for word in ("terendah", "paling rendah", "terkecil", "paling sedikit"))
+        wants_high = any(word in lowered for word in ("tertinggi", "paling tinggi", "terbesar", "paling banyak"))
+        if wants_low and query_id in (3, 4, 8):
+            requested = "beban guru terendah" if query_id == 3 else "selisih rasio terkecil" if query_id == 4 else "jumlah murid paling sedikit"
+            return (
+                f"Kueri vital Q{query_id} yang tersedia memang disusun untuk mencari {('10' if query_id != 8 else '20')} hasil **tertinggi** "
+                f"({names[query_id]}), jadi tidak cukup data untuk memastikan {requested}. "
+                f"Saya tidak akan membalik urutannya dari sebagian hasil saja."
+            )
+        if wants_low and query_id == 1:
+            rows = sorted(rows, key=lambda row: row.get("murid_per_sekolah", float("inf")))
+        elif wants_low and query_id == 6:
+            rows = sorted(rows, key=lambda row: row.get("murid_mutu_rendah", float("inf")))
+        elif wants_low and query_id == 7:
+            rows = sorted(rows, key=lambda row: row.get("porsi_murid_swasta_pct", float("inf")))
+        elif wants_high and query_id == 2:
+            rows = sorted(rows, key=lambda row: row.get("murid_per_1000_penduduk", 0), reverse=True)
         if not rows:
+            if named_regions and query_id in (3, 4, 8):
+                limit = 20 if query_id == 8 else 10
+                return (
+                    f"**{named_regions[0]}** tidak termasuk {limit} wilayah/sekolah teratas untuk **{names[query_id]}** "
+                    f"pada data aktif. Daftar lengkap tersedia di **/kueri?id={query_id}**."
+                )
             return f"Untuk **{names[query_id]}**, belum ada baris hasil pada data aktif. Rincian tersedia di **Kueri Vital (/kueri?id={query_id})**."
         descriptions = {
             1: lambda r: f"{r['nama_wilayah']}: **{self._format_ratio(r.get('murid_per_sekolah'))} murid/sekolah**, selisih {self._format_ratio(r.get('selisih_dari_rerata'))} dari rerata provinsi.",
@@ -462,10 +579,10 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
             7: lambda r: f"{r['nama_wilayah']}: porsi sekolah swasta **{self._format_ratio(r.get('porsi_sekolah_swasta_pct'))}%** dan murid swasta {self._format_ratio(r.get('porsi_murid_swasta_pct'))}%; {self._format_int(r.get('swasta_mutu_rendah', 0))} sekolah swasta bermutu rendah ({self._format_ratio(r.get('porsi_swasta_mutu_rendah_pct'))}%), dengan rata-rata {self._format_ratio(r.get('rata_bintang_swasta'))} bintang.",
             8: lambda r: f"{r['nama_wilayah']} ({r.get('jenjang', '—')}): **{r.get('nama_sekolah', '—')}** — {self._format_int(r.get('murid', r.get('jumlah_murid', 0)))} murid; wilayah berstatus {r.get('kategori_penalaran', r.get('kategori', 'Prioritas tinjauan'))}.",
         }
-        take = rows[:5] if not matched else rows
-        lines = [f"Hasil **{names[query_id]}** dari data aktif:", ""]
+        take = rows[:5] if not named_regions else rows
+        lines = [f"Hasil **{names[query_id]}** dari **{query.get('source', 'data aktif')}**:", ""]
         lines.extend(f"{index}. {descriptions[query_id](row)}" for index, row in enumerate(take, start=1))
-        if not matched and len(rows) > len(take):
+        if not named_regions and len(rows) > len(take):
             lines.append(f"\nMenampilkan 5 dari {len(rows)} baris. Lihat tabel lengkap di **/kueri?id={query_id}**.")
         lines.extend(["", self.DISCLAIMER])
         return "\n".join(lines)
@@ -554,6 +671,65 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
         lines.append("Kalau mau bandingin sama daerah lain di Jawa Timur, tinggal bilang aja ya!")
         return "\n".join(lines).strip()
 
+    def _format_region_metric_response(
+        self, live_data: dict, matched_regions: list[str], levels: list[str], metric: tuple[str, str]
+    ) -> str:
+        """Answer only the requested statistic for the named region(s)."""
+        column, label = metric
+        lines = [f"Ini **{label}** pada data aktif:", ""]
+        for region in matched_regions[:3]:
+            for level in levels:
+                level_data = live_data["levels"][level]
+                classified = level_data["classified"]
+                row_df = classified[classified["nama_wilayah"] == region]
+                if row_df.empty:
+                    continue
+                row = row_df.iloc[0]
+                value = row.get(column)
+                formatted = self._format_int(value) if column.startswith("jumlah_") and pd.notna(value) else self._format_ratio(value)
+                if column.startswith("jumlah_"):
+                    unit = "sekolah" if "sekolah" in column else "guru" if "guru" in column else "murid"
+                    line = f"- **{region} · {level}**: **{formatted} {unit}**."
+                else:
+                    unit = "murid/sekolah" if column == "murid_per_sekolah" else "murid/guru"
+                    line = f"- **{region} · {level}**: **{formatted} {unit}**."
+                benchmark_column = {"murid_per_sekolah": "murid_per_sekolah", "murid_per_guru": "murid_per_guru"}.get(column)
+                if benchmark_column:
+                    benchmark = level_data["benchmarks"].get(benchmark_column)
+                    if benchmark is not None:
+                        delta = float(value) - float(benchmark) if pd.notna(value) else None
+                        line += f" Acuan provinsi {self._format_ratio(benchmark)}; selisih {self._format_ratio(delta)}."
+                lines.append(line)
+        if len(lines) == 2:
+            lines.append("Angka untuk wilayah tersebut belum tersedia di data aktif.")
+        lines.extend(["", self.DISCLAIMER])
+        return "\n".join(lines)
+
+    def _format_region_classification_response(
+        self, live_data: dict, matched_regions: list[str], levels: list[str]
+    ) -> str:
+        """Explain the exact classification and evidence for the named region(s)."""
+        lines = ["Ini status wilayah pada data aktif:", ""]
+        for region in matched_regions[:3]:
+            for level in levels:
+                item = live_data["levels"][level]
+                rows = item["classified"]
+                selected = rows[rows["nama_wilayah"] == region]
+                if selected.empty:
+                    continue
+                row = selected.iloc[0]
+                lines.append(
+                    f"- **{region} · {level}**: **{row['kategori']}** — {row['alasan']}. "
+                    f"Murid/sekolah {self._format_ratio(row['murid_per_sekolah'])} "
+                    f"(acuan {self._format_ratio(item['benchmarks']['murid_per_sekolah'])}); "
+                    f"murid/guru {self._format_ratio(row['murid_per_guru'])} "
+                    f"(acuan {self._format_ratio(item['benchmarks']['murid_per_guru'])})."
+                )
+        if len(lines) == 2:
+            lines.append("Klasifikasi untuk wilayah tersebut belum tersedia di data aktif.")
+        lines.extend(["", self.DISCLAIMER])
+        return "\n".join(lines)
+
     def _format_classification_response(self, live_data: Optional[dict], levels: list[str]) -> str:
         """Explain classification methodology and list Priority Tinjauan regions conversationally."""
         lines = [
@@ -619,9 +795,28 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
         ascending = any(kw in text_lower for kw in ("terendah", "paling rendah", "terkecil", "paling kecil", "tersedikit"))
         direction_label = "paling rendah" if ascending else "paling tinggi"
 
-        if "guru" in text_lower:
+        if any(term in text_lower for term in ("per 1.000", "per 1000", "penduduk")):
+            vital = live_data["vital_queries"].get(2, {})
+            rows = vital.get("rows", [])
+            ascending = not any(kw in text_lower for kw in ("tertinggi", "paling tinggi", "terbesar", "paling banyak"))
+            if not ascending:
+                rows = sorted(rows, key=lambda row: row.get("murid_per_1000_penduduk", 0), reverse=True)
+            metric = "murid_per_1000_penduduk"
+            metric_label = "murid per 1.000 penduduk"
+            lines = [f"Berikut 5 wilayah dengan **{metric_label} {direction_label}**:", ""]
+            for idx, row in enumerate(rows[:5], start=1):
+                lines.append(f"{idx}. {row.get('nama_wilayah')}: **{self._format_ratio(row.get(metric))}**")
+            lines.extend(["", self.DISCLAIMER, "", "Rincian ada di **Kueri Vital (/kueri?id=2)**."])
+            return "\n".join(lines)
+        if "sekolah" in text_lower and any(word in text_lower for word in ("jumlah", "banyak", "terbanyak", "tertinggi", "terendah")):
+            metric = "jumlah_sekolah_total"
+            metric_label = "jumlah sekolah"
+        elif "guru" in text_lower and any(word in text_lower for word in ("murid", "rasio", "per guru", "beban")):
             metric = "murid_per_guru"
             metric_label = "rasio murid per guru"
+        elif "guru" in text_lower:
+            metric = "jumlah_guru_total"
+            metric_label = "jumlah guru"
         elif "murid" in text_lower and "per" not in text_lower and "rasio" not in text_lower and "sekolah" not in text_lower:
             metric = "jumlah_murid_total"
             metric_label = "jumlah murid"
@@ -641,11 +836,14 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
                 bench_text = f" (acuan provinsinya {self._format_ratio(benchmarks[metric])})"
             lines.append(f"Untuk jenjang **{level}**{bench_text}:")
             for idx, (_, row) in enumerate(valid.iterrows(), start=1):
-                val = (
-                    self._format_int(row[metric]) + " murid"
-                    if metric == "jumlah_murid_total"
-                    else self._format_ratio(row[metric])
-                )
+                if metric == "jumlah_murid_total":
+                    val = self._format_int(row[metric]) + " murid"
+                elif metric == "jumlah_sekolah_total":
+                    val = self._format_int(row[metric]) + " sekolah"
+                elif metric == "jumlah_guru_total":
+                    val = self._format_int(row[metric]) + " guru"
+                else:
+                    val = self._format_ratio(row[metric])
                 lines.append(f"{idx}. {row['nama_wilayah']}: **{val}** — status {row['kategori']}")
             lines.append("")
 
@@ -657,20 +855,43 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
     def _chat_builtin(self, user_message: str, conversation_history: Optional[list] = None) -> dict:
         """Built-in zero-config assistant backed by EduGraph Jatim live data."""
         text = user_message.lower().strip()
+        live_data = self._load_live_data()
+        if live_data:
+            region_names = live_data["levels"]["SMA"]["analysis"]["regions"]
+            user_message = self._resolve_followup_message(user_message, conversation_history, region_names)
+            text = user_message.casefold().strip()
         has_sma = bool(re.search(r"\bsma\b", text))
         has_smk = bool(re.search(r"\bsmk\b", text))
         levels = ["SMA"] if has_sma and not has_smk else (["SMK"] if has_smk and not has_sma else ["SMA", "SMK"])
-
-        live_data = self._load_live_data()
 
         if live_data:
             region_names = live_data["levels"]["SMA"]["analysis"]["regions"]
             matched_regions = self._find_mentioned_regions(text, region_names)
             if matched_regions:
+                metric = self._detect_region_metric(text)
+                comparison_words = ("paling", "tertinggi", "terendah", "peringkat", "ranking", "dibanding", "acuan", "provinsi", "beda", "berbeda")
+                asks_single_value = any(word in text for word in ("berapa", "jumlah", "total", "nilai", "banyak"))
+                vital_id = self._detect_vital_query(text)
+                if metric and asks_single_value and not any(word in text for word in comparison_words):
+                    return {
+                        "response": self._format_region_metric_response(live_data, matched_regions, levels, metric),
+                        "error": None,
+                    }
+                if vital_id is not None:
+                    return {"response": self._answer_vital_query(user_message, vital_id, live_data), "error": None}
+                if any(kw in text for kw in ("prioritas", "ditinjau", "pemantauan", "klasifikasi", "kategori", "penalaran")):
+                    return {
+                        "response": self._format_region_classification_response(live_data, matched_regions, levels),
+                        "error": None,
+                    }
                 return {
                     "response": self._format_region_response(live_data, matched_regions, levels),
                     "error": None,
                 }
+
+        vital_id = self._detect_vital_query(text)
+        if vital_id is not None:
+            return {"response": self._answer_vital_query(user_message, vital_id, live_data), "error": None}
 
         if any(kw in text for kw in ("prioritas", "ditinjau", "pemantauan", "klasifikasi", "kategori", "penalaran")):
             return {"response": self._format_classification_response(live_data, levels), "error": None}
