@@ -6,20 +6,18 @@ Ketentuan dosen untuk setiap anggota: **2 kueri vital**, masing-masing menjawab 
 
 ---
 
-## 1. Masalah utama: kueri di kode belum sesuai slide "Pertanyaan Kebijakan per Anggota"
+## 1. Status: seluruh kueri vital sudah tersedia
 
-Kueri yang ada di kode masih mengikuti rancangan lama: setiap anggota punya **satu kueri yang dijalankan dua kali** (SMA dan SMK). Slide PPT berisi pertanyaan yang berbeda. Yang dinilai adalah kueri milik masing-masing, jadi kode perlu disamakan dengan slide.
+Delapan pertanyaan dari empat anggota sekarang terhubung ke halaman Kueri Vital dan chatbot. Halaman menampilkan hasil tabel dengan bahasa yang mudah dibaca; Cypher berjalan di belakang saat Neo4j tersambung. Ringkasan Policy Brief memakai hasil kueri dan fallback lokal.
 
-| Anggota (klaster) | Kueri di slide PPT | Kondisi di kode sekarang | Yang perlu dikerjakan |
-|---|---|---|---|
-| **Nabilah** (A) | **Q1** Kab/kota dengan murid per sekolah tertinggi dibanding rata-rata provinsi | ✅ Sudah sesuai slide dan jalan di Neo4j (rerata 366,0; selisih dan persen) | – |
-| | **Q2** Murid SMA+SMK per 1.000 penduduk paling rendah | ✅ Sudah sesuai slide dan jalan di Neo4j (node `DataPenduduk` BPS 2026) | – |
-| **Jeihan** (B) | **Q3** Wilayah yang satu gurunya menangani murid paling banyak | Q3 sudah ada (murid per guru SMA) | Pertimbangkan menggabungkan SMA+SMK atau memakai parameter jenjang |
-| | **Q4** Perbandingan murid SMK : SMA yang paling berbeda dari rata-rata provinsi | Q4 di kode = Q3 untuk SMK (duplikat) | Tulis ulang Q4. Datanya sudah ada (dua `ProfilLayanan` per wilayah) |
-| **Angela** (C) | **Q5** Wilayah Prioritas tinjauan dan indikator pemicunya | ✅ Sudah sesuai dan jalan di Neo4j | – |
-| | **Q6** Wilayah dengan murid terbanyak di sekolah mutu rendah (Bintang 1–2) atau akreditasi C/belum | ✅ Sudah sesuai slide dan jalan di Neo4j | – |
-| **Callista** (D) | **Q7** Wilayah paling bergantung pada sekolah swasta, dan bagaimana mutu sekolah swastanya | Q7 sudah ada (komposisi negeri-swasta), tapi tanpa mutu | Tambahkan mutu sekolah swasta. **Butuh node `Sekolah`** |
-| | **Q8** Di wilayah Prioritas tinjauan, SMA/SMK negeri mana yang muridnya paling banyak | Q8 di kode = Q7 untuk SMK (duplikat) | Tulis ulang Q8. **Butuh node `Sekolah`** |
+| Anggota (klaster) | Kueri vital | Status |
+|---|---|---|
+| **Nabilah** (A) | **Q1** Murid per sekolah dibanding rerata provinsi; **Q2** murid SMA+SMK per 1.000 penduduk | ✅ Ada di Neo4j, halaman Kueri Vital, chatbot, dan Policy Brief |
+| **Jeihan** (B) | **Q3** Beban guru SMA dibanding acuan provinsi, dilengkapi kategori penalaran dan murid di sekolah mutu rendah | ✅ Ada di Neo4j, fallback lokal, halaman Kueri Vital, chatbot, dan ringkasan Policy Brief |
+| | **Q4** Rasio murid SMK : SMA yang paling berbeda dari provinsi, termasuk arah dan rapor mutu SMK | ✅ Ada di Neo4j, fallback lokal, halaman Kueri Vital, chatbot, dan ringkasan Policy Brief |
+| **Angela** (C) | **Q5** Wilayah Prioritas tinjauan dan indikator pemicunya; **Q6** murid terbanyak di sekolah mutu rendah | ✅ Ada di Neo4j, halaman Kueri Vital, chatbot, dan Policy Brief |
+| **Callista** (D) | **Q7** Wilayah paling bergantung pada sekolah swasta, dan bagaimana mutu sekolah swastanya | ✅ Ada di Neo4j, fallback lokal, halaman Kueri Vital, chatbot, dan ringkasan Policy Brief |
+| | **Q8** Di wilayah Prioritas tinjauan, SMA/SMK negeri mana yang muridnya paling banyak | ✅ Ada di Neo4j, fallback lokal, halaman Kueri Vital, chatbot, dan ringkasan Policy Brief |
 
 Pemetaan klaster di kode: A = kueri 1–2, B = 3–4, C = 5–6, D = 7–8 (lihat `QUERY_SPECS` di `app.py`).
 
@@ -102,9 +100,9 @@ Tips agar kueri "vital" menurut ketentuan dosen:
 
 ## 7. Checklist pengumpulan kelompok
 
-- [ ] Kueri Q1–Q8 disamakan dengan slide (bagian 1). Q1, Q2 (Nabilah), Q5, dan Q6 (Angela) sudah selesai
+- [x] Kueri Q1–Q8 tersedia di halaman Kueri Vital, chatbot, dan ringkasan Policy Brief
 - [x] Node `Sekolah` di Neo4j (bagian 2)
-- [x] Data penduduk untuk Q2 (bagian 3), tinggal dimuat ke graph
+- [x] Data penduduk untuk Q2 (bagian 3) tersedia di Neo4j
 - [ ] Screenshot setiap kueri dari web, dengan label "Neo4j · Cypher"
 - [ ] Dump graph Neo4j (dari Neo4j Desktop: Stop instance → menu ⋯ → Dump) diunggah ke Drive
 - [ ] README: daftar pustaka (4+ paper kajian tren dari PPT) dan deklarasi AI masing-masing anggota
@@ -175,7 +173,7 @@ Perbedaan ini sudah dimasukkan ke laporan sebagai tabel "Perubahan dari Rancanga
 | Koordinat | `KoordinatTerverifikasi` | `Koordinat` | Cukup dijelaskan |
 | Ukuran graph | ±3.800 node, ±4.000 relasi | 7.752 node, 11.735 relasi, 29 label, 43 properti | Lebih dari target |
 | Penalaran | Rule IF-THEN, rencana tambahan GDS | Rule IF-THEN sudah ada. GDS belum dikerjakan | **Perlu diputuskan**: dikerjakan, atau hapus dari rencana |
-| Penduduk BPS | Atribut wilayah | CSV BPS 2026 sudah ada, belum dimuat ke graph | Dimuat bersama Q2 (bagian 3) |
-| Progres kueri | 4 dari 8 selesai | Q1, Q2, Q5, dan Q6 sesuai slide. Q3 dan Q7 baru sebagian. Q4 dan Q8 masih duplikat | Lihat bagian 1 |
+| Penduduk BPS | Atribut wilayah | Data penduduk BPS 2026 dimuat sebagai `DataPenduduk` dan dipakai Q2 | Sudah tersedia |
+| Progres kueri | 8 dari 8 tersedia | Semua kueri tampil di website dan chatbot; memakai Neo4j saat terhubung dan fallback agregasi lokal | Lihat bagian 1 |
 
 Yang **tidak berubah**: latar belakang, tujuan, pengguna, cakupan (38 kab/kota, 3.683 sekolah, TA 2025/2026), alur kerja, 6 fitur web, 5 paper kajian tren, dan 8 pertanyaan kebijakan.

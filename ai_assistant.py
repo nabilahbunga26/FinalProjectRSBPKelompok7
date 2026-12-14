@@ -125,7 +125,7 @@ Platform ini menganalisis distribusi layanan SMA dan SMK di 38 kabupaten/kota Ja
 1. **Dashboard Analitik**: Metrik utama, ranking wilayah, perbandingan jenjang, insight otomatis
 2. **Peta Interaktif**: 3,683 titik sekolah dengan clustering, filter multi-dimensi, export CSV/GeoJSON
 3. **Rule-Based Reasoning**: Klasifikasi otomatis wilayah (Prioritas Tinjauan, Perlu Ditinjau, Pemantauan)
-4. **Kueri Vital**: 8 analisis semua anggota — (1) murid/sekolah vs rerata SMA, (2) murid SMA+SMK per 1.000 penduduk, (3) murid/guru gabungan, (4) rasio murid SMK:SMA vs provinsi, (5) Prioritas tinjauan dan pemicunya, (6) murid di sekolah mutu rendah, (7) ketergantungan swasta dan mutu terlapor, (8) sekolah negeri terpadat di wilayah prioritas
+4. **Kueri Vital**: 8 analisis semua anggota — (1) murid/sekolah vs rerata SMA, (2) murid SMA+SMK per 1.000 penduduk, (3) beban guru SMA beserta konteks prioritas dan mutu sekolah, (4) rasio murid SMK:SMA vs provinsi, (5) Prioritas tinjauan dan pemicunya, (6) murid di sekolah mutu rendah, (7) ketergantungan swasta dan mutu terlapor, (8) sekolah negeri terpadat di wilayah prioritas
 5. **Filter & Search**: Live filtering tanpa reload, custom threshold, shareable URLs
 6. **Statistik Real-time**: Total murid, rata-rata murid/sekolah dari data terfilter
 7. **Export Data**: Download CSV/GeoJSON hasil filter
@@ -414,7 +414,7 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
         names = {
             1: "Murid per sekolah dibanding rerata provinsi",
             2: "Murid SMA+SMK per 1.000 penduduk",
-            3: "Murid per guru tertinggi (SMA+SMK)",
+            3: "Beban guru SMA dibanding acuan provinsi, dengan konteks prioritas dan mutu",
             4: "Rasio murid SMK:SMA dibanding provinsi",
             5: "Wilayah Prioritas tinjauan dan indikator pemicunya",
             6: "Murid di sekolah mutu rendah",
@@ -426,7 +426,7 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
                 "Di website, halaman **Kueri Vital (/kueri)** memuat delapan pertanyaan dari semua anggota kelompok:\n\n"
                 "1. Murid per sekolah dibanding rerata provinsi (Nabilah).\n"
                 "2. Murid SMA+SMK per 1.000 penduduk (Nabilah).\n"
-                "3. Wilayah dengan murid per guru tertinggi (SMA+SMK) (Jeihan).\n"
+                "3. Beban guru SMA beserta konteks prioritas dan mutu sekolah (Jeihan).\n"
                 "4. Rasio murid SMK:SMA yang paling berbeda dari provinsi (Jeihan).\n"
                 "5. Wilayah Prioritas tinjauan dan indikator pemicunya (Angela).\n"
                 "6. Murid di sekolah bermutu rendah (Angela).\n"
@@ -439,6 +439,12 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
             return "Data kueri vital belum bisa dimuat sekarang. Coba buka halaman **Kueri Vital (/kueri)** untuk melihat hasilnya."
         query = live["vital_queries"][query_id]
         rows = query["rows"]
+        detail = query.get("detail") or {}
+        if detail.get("unavailable"):
+            return (
+                f"Untuk **{names[query_id]}**, data pendukung belum tersedia pada dataset aktif. "
+                f"{detail.get('insight', '')} Rincian kueri: **/kueri?id={query_id}**."
+            )
         region_names = [row.get("nama_wilayah", "") for row in rows]
         matched = self._find_mentioned_regions(user_message.casefold(), region_names)
         if matched:
@@ -449,11 +455,11 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
         descriptions = {
             1: lambda r: f"{r['nama_wilayah']}: **{self._format_ratio(r.get('murid_per_sekolah'))} murid/sekolah**, selisih {self._format_ratio(r.get('selisih_dari_rerata'))} dari rerata provinsi.",
             2: lambda r: f"{r['nama_wilayah']}: **{self._format_ratio(r.get('murid_per_1000_penduduk'))} murid per 1.000 penduduk** (BPS {r.get('tahun_penduduk', 2026)}).",
-            3: lambda r: f"{r['nama_wilayah']}: **{self._format_ratio(r.get('murid_per_guru'))} murid/guru**, {self._format_int(r.get('jumlah_murid_sma_smk', 0))} murid dan {self._format_int(r.get('jumlah_guru_sma_smk', 0))} guru.",
-            4: lambda r: f"{r['nama_wilayah']}: rasio SMK:SMA **{self._format_ratio(r.get('rasio_smk_sma'))}**, rasio provinsi {self._format_ratio(r.get('rasio_provinsi_smk_sma'))}; selisih {self._format_ratio(r.get('selisih_dari_provinsi'))}.",
+            3: lambda r: f"{r['nama_wilayah']}: **{self._format_ratio(r.get('murid_per_guru'))} murid/guru SMA**, acuan {self._format_ratio(r.get('acuan_provinsi'))}; {r.get('kategori_penalaran', 'kategori tidak tersedia')}, dengan {self._format_int(r.get('murid_mutu_rendah', 0))} murid di sekolah mutu rendah.",
+            4: lambda r: f"{r['nama_wilayah']}: rasio SMK:SMA **{self._format_ratio(r.get('rasio_smk_per_sma'))}**, rasio provinsi {self._format_ratio(r.get('rasio_provinsi'))}; selisih {self._format_ratio(r.get('selisih_mutlak'))} ({r.get('arah', '—')}), rata-rata bintang SMK {self._format_ratio(r.get('rata_bintang_smk'))}.",
             5: lambda r: f"{r['nama_wilayah']}: **{r.get('kategori', '—')}** — {r.get('alasan', 'indikator tidak tersedia')}.",
             6: lambda r: f"{r['nama_wilayah']}: **{self._format_int(r.get('murid_mutu_rendah', 0))} murid** terdampak ({self._format_ratio(r.get('porsi_murid_mutu_rendah_pct'))}%).",
-            7: lambda r: f"{r['nama_wilayah']}: porsi sekolah swasta **{self._format_ratio(r.get('porsi_sekolah_swasta_pct'))}%**, porsi sekolah swasta bermutu rendah {self._format_ratio(r.get('porsi_swasta_mutu_rendah_pct'))}%.",
+            7: lambda r: f"{r['nama_wilayah']}: porsi sekolah swasta **{self._format_ratio(r.get('porsi_sekolah_swasta_pct'))}%** dan murid swasta {self._format_ratio(r.get('porsi_murid_swasta_pct'))}%; {self._format_int(r.get('sekolah_swasta_mutu_rendah', 0))} dari {self._format_int(r.get('sekolah_swasta_dengan_mutu', 0))} sekolah swasta dengan data mutu tergolong rendah ({self._format_ratio(r.get('porsi_swasta_mutu_rendah_pct'))}%).",
             8: lambda r: f"{r['nama_wilayah']} ({r.get('jenjang', '—')}): **{r.get('nama_sekolah', '—')}** — {self._format_int(r.get('jumlah_murid', 0))} murid; wilayah berstatus {r.get('kategori', 'Prioritas tinjauan')}.",
         }
         take = rows[:5] if not matched else rows
@@ -703,7 +709,7 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
             return {
                 "response": (
                     "Kalau mau analisis cepat tanpa filter manual satu-satu, coba buka halaman **Kueri Vital (/kueri)** deh. "
-                    "Di situ ada delapan analisis: murid per sekolah vs rerata, murid per 1.000 penduduk, murid per guru, rasio SMK:SMA, prioritas tinjauan, mutu rendah, ketergantungan sekolah swasta, dan sekolah negeri terpadat di wilayah prioritas. Hasilnya ditampilkan sebagai tabel.\n\n"
+                    "Di situ ada delapan analisis: murid per sekolah vs rerata, murid per 1.000 penduduk, beban guru SMA dengan konteks prioritas dan mutu, rasio SMK:SMA, prioritas tinjauan, mutu rendah, ketergantungan sekolah swasta, dan sekolah negeri terpadat di wilayah prioritas. Hasilnya ditampilkan sebagai tabel.\n\n"
                     "Sementara di halaman **Skema (/skema)**, kamu bisa lihat susunan node dan relasi Knowledge Graph-nya. "
                     "Kalaupun Neo4j lagi nggak tersambung, sistemnya otomatis jalan pakai agregasi Pandas lokal jadi hasilnya tetap keluar lengkap.\n\n"
                     f"{self.DISCLAIMER}\n\n"

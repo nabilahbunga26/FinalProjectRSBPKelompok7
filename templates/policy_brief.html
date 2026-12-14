@@ -117,16 +117,16 @@
           {% set q2 = vital_region.get(2) %}
           <tr><td>Q2 · Murid per 1.000 penduduk</td><td>{% if q2 %}{{ q2.murid_per_1000_penduduk|decimal }}; penduduk BPS {{ q2.tahun_penduduk }} sebanyak {{ q2.jumlah_penduduk|number }} jiwa.{% else %}Data penduduk wilayah tidak tersedia.{% endif %}</td></tr>
           {% set q3 = vital_region.get(3) %}
-          <tr><td>Q3 · Murid/guru SMA+SMK</td><td>{% if q3 %}{{ q3.murid_per_guru|decimal }} murid per guru.{% else %}Rasio belum dapat dihitung dari jumlah guru pada data aktif.{% endif %}</td></tr>
+          <tr><td>Q3 · Beban guru SMA</td><td>{% if q3 %}{{ q3.murid_per_guru|decimal }} murid/guru; acuan {{ q3.acuan_provinsi|decimal }}, selisih {{ q3.selisih|decimal }}; {{ q3.kategori_penalaran }}; {{ q3.murid_mutu_rendah|number }} murid di sekolah mutu rendah.{% else %}Wilayah ini tidak termasuk 10 wilayah dengan selisih beban guru tertinggi.{% endif %}</td></tr>
           {% set q4 = vital_region.get(4) %}
-          <tr><td>Q4 · Rasio murid SMK:SMA</td><td>{% if q4 %}{{ q4.rasio_smk_sma|decimal }} vs rasio provinsi {{ q4.rasio_provinsi_smk_sma|decimal }} (selisih {{ q4.selisih_dari_provinsi|decimal }}).{% else %}Rasio belum tersedia.{% endif %}</td></tr>
+          <tr><td>Q4 · Rasio murid SMK:SMA</td><td>{% if q4 %}{{ q4.rasio_smk_per_sma|decimal }} vs rasio provinsi {{ q4.rasio_provinsi|decimal }} (selisih mutlak {{ q4.selisih_mutlak|decimal }}; {{ q4.arah }}); rata-rata bintang SMK {{ q4.rata_bintang_smk|decimal }}.{% else %}Wilayah ini tidak termasuk 10 wilayah dengan perbedaan rasio terbesar.{% endif %}</td></tr>
           <tr><td>Q5 · Prioritas &amp; pemicu</td><td>SMA: {{ sma.kategori }} — {{ sma.alasan }}. SMK: {{ smk.kategori }} — {{ smk.alasan }}.</td></tr>
           {% set q6 = vital_region.get(6) %}
           <tr><td>Q6 · Murid di sekolah mutu rendah</td><td>{% if q6 %}{{ q6.murid_mutu_rendah|number }} murid ({{ q6.porsi_murid_mutu_rendah_pct|decimal }}%).{% else %}Data sekolah GeoPortal tidak tersedia untuk wilayah ini.{% endif %}</td></tr>
           {% set q7 = vital_region.get(7) %}
-          <tr><td>Q7 · Ketergantungan sekolah swasta</td><td>{% if q7 %}{{ q7.porsi_sekolah_swasta_pct|decimal }}% sekolah swasta; {{ q7.porsi_swasta_mutu_rendah_pct|decimal }}% di antaranya berkategori mutu rendah.{% else %}Data sekolah swasta belum tersedia.{% endif %}</td></tr>
+          <tr><td>Q7 · Ketergantungan sekolah swasta</td><td>{% if q7 %}{{ q7.porsi_sekolah_swasta_pct|decimal }}% sekolah swasta; {{ q7.porsi_swasta_mutu_rendah_pct|decimal }}% dari {{ q7.sekolah_swasta_dengan_mutu|number }} sekolah yang mutu/akreditasinya tercatat berkategori mutu rendah.{% else %}Data sekolah swasta belum tersedia.{% endif %}</td></tr>
           {% set q8 = vital_region.get(8) %}
-          <tr><td>Q8 · Sekolah negeri terpadat di wilayah prioritas</td><td>{% if q8 %}{{ q8.nama_sekolah }} ({{ q8.jenjang }}), {{ q8.jumlah_murid|number }} murid.{% elif sma.kategori == 'Prioritas tinjauan' or smk.kategori == 'Prioritas tinjauan' %}Tidak ada sekolah dari wilayah ini pada 20 teratas.{% else %}Wilayah ini tidak masuk Prioritas tinjauan pada jenjang SMA/SMK.{% endif %}</td></tr>
+          <tr><td>Q8 · Sekolah negeri terpadat di wilayah prioritas</td><td>{% if q8 %}{{ q8.nama_sekolah }} ({{ q8.jenjang }}), {{ q8.jumlah_murid|number }} murid.{% elif sma.kategori == 'Prioritas tinjauan' or smk.kategori == 'Prioritas tinjauan' %}Wilayah ini memenuhi Prioritas tinjauan, tetapi sekolahnya tidak masuk 20 teratas provinsi.{% else %}Wilayah ini tidak masuk Prioritas tinjauan pada jenjang SMA/SMK.{% endif %}</td></tr>
         </tbody>
       </table>
     </div>

@@ -36,9 +36,9 @@ Pembagian kueri vital per klaster (sesuai slide "Pertanyaan Kebijakan per Anggot
 | Anggota | Kueri vital (pertanyaan di slide) | Status kueri | Tugas lain |
 |---|---|---|---|
 | Nabilah (A) | Q1 murid per sekolah dibanding rata-rata provinsi; Q2 murid SMA+SMK per 1.000 penduduk | ✅ Selesai | Web versi akhir |
-| Jeihan (B) | Q3 murid per guru tertinggi; Q4 rasio murid SMK : SMA dibanding provinsi | Belum final (Q4 masih duplikat Q3) | Screenshot skema graph, dump graph Neo4j ke Drive |
+| Jeihan (B) | Q3 beban guru SMA dengan konteks prioritas dan mutu; Q4 rasio murid SMK : SMA dibanding provinsi | ✅ Tersedia di halaman Kueri Vital dan chatbot | Screenshot skema graph, dump graph Neo4j ke Drive |
 | Angela (C) | Q5 wilayah Prioritas tinjauan dan pemicunya; Q6 murid di sekolah mutu rendah | ✅ Selesai | Laporan LaTeX, kajian tren, daftar pustaka |
-| Callista (D) | Q7 ketergantungan pada swasta dan mutunya; Q8 sekolah negeri terpadat di wilayah prioritas | Belum final (Q8 masih duplikat Q7) | Pemeriksaan data dan sumber |
+| Callista (D) | Q7 ketergantungan pada swasta dan mutunya; Q8 sekolah negeri terpadat di wilayah prioritas | ✅ Tersedia di halaman Kueri Vital dan chatbot | Pemeriksaan data dan sumber |
 
 Pembagian tugas di luar kueri masih usulan. Status setiap kueri dan pekerjaan yang tersisa ada di [docs/HANDOFF-kueri-vital.md](docs/HANDOFF-kueri-vital.md).
 
