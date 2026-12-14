@@ -68,7 +68,9 @@ python app.py
 
 Tanpa `data/profil_layanan.csv`, aplikasi memakai agregasi GeoPortal yang tidak memuat jumlah guru, sehingga kueri murid/guru dan penalaran menampilkan "Data belum cukup".
 
-Buka `http://127.0.0.1:5000`. Untuk deploy gratis di Render, gunakan Blueprint `render.yaml`; konfigurasi itu membangun profil CSV saat deploy dan menjalankan Flask lewat Gunicorn. Isi `NEO4J_URI`, `NEO4J_USERNAME`, dan `NEO4J_PASSWORD` sebagai Environment Variables di Render agar aplikasi terhubung ke Neo4j Aura. Jangan commit kredensial. Layanan Render gratis dapat tidur setelah tidak aktif, jadi kunjungan pertama setelah jeda bisa sedikit lebih lama.
+Buka `http://127.0.0.1:5000`. Untuk hosting server Flask gratis, impor repository ini ke Vercel Hobby. Flask akan otomatis dideteksi; `vercel.json` membangun data profil layanan dan menyalin aset dari `static/` ke `public/static/`, yang disajikan Vercel melalui CDN. Paket Hobby gratis memiliki batas pemakaian dan ditujukan untuk proyek pribadi/nonkomersial. Tambahkan `NEO4J_URI`, `NEO4J_USERNAME`, dan `NEO4J_PASSWORD` pada Environment Variables Vercel bila ingin menghubungkan aplikasi ke Neo4j Aura. Jangan commit kredensial.
+
+Blueprint Render gratis sebelumnya tetap tersedia di `render.yaml`.
 
 ## Neo4j
 

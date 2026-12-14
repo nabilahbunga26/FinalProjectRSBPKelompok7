@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "python scripts/build_profil_layanan.py && python scripts/prepare_vercel_assets.py",
+  "functions": {
+    "app.py": {
+      "includeFiles": ["data/**", "templates/**"]
+    }
+  }
+}

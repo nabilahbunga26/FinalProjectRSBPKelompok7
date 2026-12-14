@@ -3,5 +3,5 @@
 __pycache__/
 *.py[cod]
 instance/
-data/profil_layanan.csv
+!data/profil_layanan.csv
 .pytest_cache/
