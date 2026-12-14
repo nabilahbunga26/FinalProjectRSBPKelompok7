@@ -982,6 +982,10 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
                     "error": None,
                 }
 
+        # Pertanyaan rumus dijawab dengan rumus, bukan tabel kueri vital yang kata kuncinya mirip.
+        if any(kw in text for kw in ("rumus", "formula", "perhitungan", "menghitung")):
+            return {"response": self._format_formula_response(live_data, levels, user_message), "error": None}
+
         vital_id = self._detect_vital_query(text)
         if vital_id is not None:
             return {"response": self._answer_vital_query(user_message, vital_id, live_data), "error": None}

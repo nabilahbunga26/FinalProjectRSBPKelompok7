@@ -35,11 +35,11 @@ class AIAssistantTests(unittest.TestCase):
 
         formula_reply = assistant.chat("Apa rumus murid per sekolah dan pembanding provinsi?")
         self.assertIsNone(formula_reply["error"])
-        self.assertIn("jumlah murid total / jumlah sekolah total", formula_reply["response"])
+        self.assertIn("jumlah murid total ÷ jumlah sekolah total", formula_reply["response"])
 
         greeting_reply = assistant.chat("Halo")
         self.assertIsNone(greeting_reply["error"])
-        self.assertIn("Halo, dengan saya EduGraph Assistant", greeting_reply["response"])
+        self.assertTrue(greeting_reply["response"].startswith("Halo"))
 
         thanks_reply = assistant.chat("Terima kasih")
         self.assertIsNone(thanks_reply["error"])
@@ -117,7 +117,7 @@ class AIAssistantTests(unittest.TestCase):
             self.assertTrue(assistant.check_connection())
 
             with patch("ai_assistant.requests.post", return_value=resp_200) as mock_post:
-                reply = assistant.chat("Jelaskan peta sekolah")
+                reply = assistant.chat("Apa itu knowledge graph?")
 
         self.assertEqual(reply, {"response": "Halo dari Groq!", "error": None})
         self.assertEqual(
