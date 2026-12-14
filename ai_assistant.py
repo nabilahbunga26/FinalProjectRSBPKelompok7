@@ -472,6 +472,49 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
         asks_school_result = any(term in lowered for term in ("sebutkan", "sekolah", "nama", "top")) or ("sma" in lowered and "smk" in lowered)
         return has_level and asks_ranking and asks_school_result
 
+    @staticmethod
+    def _is_school_list_request(text: str) -> bool:
+        """Recognize requests to name schools, including conversational Indonesian phrasing."""
+        lowered = text.casefold()
+        has_level = bool(re.search(r"\b(sma|smk)\b", lowered))
+        asks_for_list = any(term in lowered for term in (
+            "apa saja", "apa aja", "apa sajakah", "daftar", "sebutkan", "sebutin",
+            "sekolah apa", "nama sekolah", "yang ada di", "yang terdapat di",
+        ))
+        return has_level and asks_for_list
+
+    def _format_school_list_response(self, message: str, regions: list[str], levels: list[str]) -> str:
+        """List all schools matching the requested level, status, and region."""
+        from data_service import school_rows
+
+        schools = school_rows()
+        status_filter = "Negeri" if re.search(r"\bnegeri\b", message, re.IGNORECASE) else (
+            "Swasta" if re.search(r"\bswasta\b", message, re.IGNORECASE) else None
+        )
+        requested_regions = set(regions)
+        lines: list[str] = []
+        for level in levels:
+            matches = [
+                row for row in schools
+                if row.get("jenjang") == level
+                and (not requested_regions or row.get("nama_wilayah") in requested_regions)
+                and (status_filter is None or row.get("status", "").casefold() == status_filter.casefold())
+            ]
+            matches.sort(key=lambda row: str(row.get("nama", "")).casefold())
+            if not matches:
+                continue
+            status_text = f" {status_filter}" if status_filter else ""
+            scope = f" di {matches[0]['nama_wilayah']}" if requested_regions else " di Jawa Timur"
+            lines.append(f"Ditemukan **{len(matches)} sekolah {level}{status_text}{scope}** pada data GeoPortal:")
+            lines.extend(f"{index}. **{row.get('nama', 'Nama sekolah tidak tersedia')}**" for index, row in enumerate(matches, start=1))
+            lines.append("")
+        if not lines:
+            area = ", ".join(regions) if regions else "wilayah yang dipilih"
+            status_text = f" {status_filter}" if status_filter else ""
+            return f"Saya tidak menemukan data sekolah {', '.join(levels)}{status_text} untuk **{area}** pada snapshot GeoPortal."
+        lines.append("Sumber: snapshot sekolah GeoPortal yang digunakan pada peta.")
+        return "\n".join(lines).strip()
+
     def _format_school_ranking_response(
         self, message: str, regions: list[str], levels: list[str], limit: int = 1
     ) -> str:
@@ -952,6 +995,11 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
                 limit = min(int(count_match.group(1)), 10) if count_match else 1
                 return {
                     "response": self._format_school_ranking_response(user_message, matched_regions, levels, limit),
+                    "error": None,
+                }
+            if self._is_school_list_request(text):
+                return {
+                    "response": self._format_school_list_response(user_message, matched_regions, levels),
                     "error": None,
                 }
             if matched_regions:
