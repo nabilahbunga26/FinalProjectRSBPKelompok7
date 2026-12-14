@@ -118,6 +118,20 @@ COUNT_CYPHER = """
 RETURN COUNT { MATCH (n) } AS nodes, COUNT { MATCH ()-[r]->() } AS relationships
 """
 
+IMPORT_POPULATION_CYPHER = """
+MERGE (province:Wilayah {kode: '35'})
+WITH province, $rows AS rows
+UNWIND rows AS r
+MERGE (w:Wilayah {kode: r.kode_wilayah})
+SET w.nama = r.nama_wilayah
+MERGE (w)-[:BAGIAN_DARI]->(province)
+MERGE (pop:DataPenduduk {id: r.kode_wilayah + '-' + toString(r.tahun_penduduk)})
+SET pop.kodeWilayah = r.kode_wilayah, pop.namaWilayah = r.nama_wilayah,
+    pop.jumlahPenduduk = toInteger(r.jumlah_penduduk), pop.tahun = toInteger(r.tahun_penduduk),
+    pop.sumber = r.sumber_penduduk, pop.urlSumber = r.url_sumber_penduduk
+MERGE (w)-[:MEMILIKI_DATA_PENDUDUK]->(pop)
+"""
+
 
 class GraphService:
     def __init__(self) -> None:
@@ -142,10 +156,11 @@ class GraphService:
     def connected(self) -> bool:
         return self.driver is not None
 
-    def import_profiles(self, profiles: pd.DataFrame) -> dict[str, Any]:
+    def import_profiles(self, profiles: pd.DataFrame, population: pd.DataFrame | None = None) -> dict[str, Any]:
         if self.driver is None:
             return {"ok": False, "message": self.error}
         rows = profiles.to_dict(orient="records")
+        population_rows = population.to_dict(orient="records") if population is not None else []
         try:
             with self.driver.session() as session:
                 session.run("CREATE CONSTRAINT wilayah_kode IF NOT EXISTS FOR (n:Wilayah) REQUIRE n.kode IS UNIQUE")
@@ -154,20 +169,23 @@ class GraphService:
                 session.run("CREATE CONSTRAINT hasil_id IF NOT EXISTS FOR (n:HasilAnalisis) REQUIRE n.id IS UNIQUE")
                 session.run("CREATE CONSTRAINT sekolah_npsn IF NOT EXISTS FOR (n:Sekolah) REQUIRE n.npsn IS UNIQUE")
                 session.run("CREATE CONSTRAINT koordinat_id IF NOT EXISTS FOR (n:Koordinat) REQUIRE n.id IS UNIQUE")
+                session.run("CREATE CONSTRAINT data_penduduk_id IF NOT EXISTS FOR (n:DataPenduduk) REQUIRE n.id IS UNIQUE")
                 session.run(IMPORT_CYPHER, rows=rows).consume()
+                if population_rows:
+                    session.run(IMPORT_POPULATION_CYPHER, rows=population_rows).consume()
                 session.run(CLASSIFY_CYPHER).consume()
                 schools = school_rows()
                 session.run(SCHOOL_IMPORT_CYPHER, rows=schools).consume()
-            return {"ok": True, "message": f"{len(rows)} profil dan {len(schools)} sekolah disinkronkan ke Neo4j."}
+            return {"ok": True, "message": f"{len(rows)} profil, {len(schools)} sekolah, dan {len(population_rows)} data penduduk disinkronkan ke Neo4j."}
         except Exception as exc:
             return {"ok": False, "message": f"Impor Neo4j gagal: {exc.__class__.__name__}"}
 
-    def run_vital_query(self, query_id: int, level: str, period: str) -> list[dict[str, Any]] | None:
+    def run_vital_query(self, query_id: int, level: str, period: str, population_year: int = 2025) -> list[dict[str, Any]] | None:
         if self.driver is None or query_id not in QUERY_CODE:
             return None
         try:
             with self.driver.session() as session:
-                result = session.run(QUERY_CODE[query_id], level=level, period=period)
+                result = session.run(QUERY_CODE[query_id], level=level, period=period, population_year=population_year)
                 return [record.data() for record in result]
         except Exception as exc:
             self.error = f"Kueri Neo4j gagal: {exc.__class__.__name__}"

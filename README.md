@@ -54,6 +54,8 @@ Untuk memperbarui salinan peta dari sumber, jalankan `python scripts/build_map_d
 
 Jumlah guru negeri/swasta dijumlahkan per kabupaten/kota dari ekspor Data Induk PTK per satuan pendidikan (kolom Status) di `data/sumber/ptk/`; ekspor total per wilayah disimpan di folder yang sama sebagai pembanding. Data mencakup 38 wilayah; penjumlahan negeri+swasta cocok dengan total resmi masing-masing jenjang (SMA 34.878; SMK 50.622 guru). Data induk menampilkan pembaruan 7 Desember 2026. Rasio murid/guru membagi murid GeoPortal dengan guru Data Induk PTK, sehingga rasio ini merupakan gabungan dua snapshot dan bukan statistik resmi satu tabel tunggal.
 
+Kueri vital 01 membandingkan murid per sekolah SMA di setiap wilayah dengan rasio agregat SMA provinsi. Kueri 02 menjumlahkan murid SMA+SMK per 1.000 penduduk; denominator menggunakan tabel BPS Jawa Timur 2025 dan tersimpan sebagai snapshot berkode wilayah. Perbedaan tahun rujukan ditampilkan di halaman kueri.
+
 ## Menjalankan lokal
 
 ```powershell
@@ -80,20 +82,18 @@ NEO4J_PASSWORD=<password>
 FLASK_SECRET_KEY=<random-secret>
 ```
 
-3. Impor profil CSV ke graph. Jalankan ulang setiap kali CSV berubah atau database dibuat ulang; aplikasi web tidak mengimpor otomatis.
+3. Sinkronkan profil, sekolah GeoPortal, dan penduduk BPS. Halaman `/kueri` melakukan sinkronisasi otomatis saat Neo4j aktif. Untuk impor manual:
 
 ```powershell
-python -c "import app; print(app.graph.error or app.graph.import_profiles(app.load_profiles()[0]))"
+python -c "import app; p=app.load_profiles()[0]; print(app.graph.error or app.graph.import_profiles(p, app.load_population()))"
 ```
 
-Hasil yang diharapkan: `76 profil dan 3683 sekolah disinkronkan ke Neo4j.` Graph hasil impor berisi 7.714 node dan 11.697 relasi (12 jenis relasi), termasuk node `Sekolah` dan `Koordinat` dari GeoJSON GeoPortal.
-
-Saat profil CSV disinkronkan dengan Neo4j, `graph_service.import_profiles()` menjalankan constraint, menyinkronkan node/relasi, dan menghitung kategori reasoning. Delapan halaman kueri menjalankan Cypher pada graph aktif; bila graph belum berisi profil atau Neo4j offline, hasil dihitung dari Pandas lokal. Berkas `queries/vital_queries.cypher` berisi kueri untuk demo dan pembahasan; `queries/count_graph.cypher` menghitung bukti ukuran graph. Target tugas adalah minimal 80 node dan 100 relasi; halaman `/skema` menampilkan angka aktual.
+Saat halaman kueri dibuka dan Neo4j aktif, aplikasi menyinkronkan 76 profil pendidikan serta 38 node data penduduk BPS dan menjalankan kueri Cypher pada graph tersebut. Bila Neo4j offline, hasil dihitung dari Pandas lokal. Berkas `queries/vital_queries.cypher` berisi kueri untuk demo dan pembahasan; `queries/count_graph.cypher` menghitung ukuran graph.
 
 ## Fitur
 
 - Ringkasan dengan filter jenjang/status/wilayah yang tersinkron ke tabel dan peta, ranking berdasarkan rasio atau jumlah, selisih terhadap rerata tertimbang, perbandingan dua wilayah, profil wilayah/sekolah, sorotan komposisi, dan ekspor CSV. Pengelompokan "sekitar rerata" menggunakan rentang deskriptif ±10%, bukan ambang resmi.
-- Halaman kueri vital `/kueri?id=1..8` (dua per anggota). Kueri 05–06 sudah final; yang lain masih disesuaikan dengan slide (lihat Pembagian tugas).
+- Halaman kueri vital `/kueri?id=1..8` (dua per anggota), termasuk benchmark provinsi SMA dan rasio murid SMA+SMK per 1.000 penduduk.
 - Penalaran rule-based: dua rasio di atas rasio agregat provinsi menghasilkan `Prioritas tinjauan`; satu rasio menghasilkan `Perlu ditinjau`; selain itu `Pemantauan`.
 - Murid di sekolah mutu rendah (kueri 06): menelusuri `Sekolah -[:BERADA_DI]-> KabupatenKota` dan menghitung murid di sekolah rapor mutu Bintang 1–2 atau akreditasi C/belum per wilayah.
 - Skema graph, indikator status Neo4j, dan atribusi GeoPortal langsung pada peta.

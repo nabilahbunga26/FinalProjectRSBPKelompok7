@@ -15,6 +15,24 @@ DATA_DIR = BASE_DIR / "data"
 UPLOADED_DATA = DATA_DIR / "profil_layanan.csv"
 GEOJSON_SNAPSHOT = "Snapshot GeoPortal 6 Desember 2026"
 PTK_SOURCE_URL = "https://data.kemendikdasmen.go.id/data-induk/ptk/050000/jumlah-per-wilayah"
+POPULATION_YEAR = 2025
+POPULATION_SOURCE_NAME = "BPS Provinsi Jawa Timur - Penduduk kabupaten/kota 2025"
+POPULATION_SOURCE_URL = "https://jatim.bps.go.id/id/statistics-table/3/V1ZSbFRUY3lTbFpEYTNsVWNGcDZjek53YkhsNFFUMDkjMw%3D%3D/penduduk--laju-pertumbuhan-penduduk--distribusi-persentase-penduduk--kepadatan-penduduk--rasio-jenis-kelamin-penduduk-menurut-kabupaten-kota-di-provinsi-jawa-timur--2024.html?year=2025"
+
+# BPS table reports population as people (not thousands); keep this
+# snapshot in source control so the local app and Neo4j use the same denominator.
+POPULATION_2025 = {
+    "3501": 589034, "3502": 966111, "3503": 747614, "3504": 1119588,
+    "3505": 1273451, "3506": 1702262, "3507": 2755438, "3508": 1152264,
+    "3509": 2620135, "3510": 1764540, "3511": 796300, "3512": 704243,
+    "3513": 1193272, "3514": 1669400, "3515": 2193692, "3516": 1162696,
+    "3517": 1373793, "3518": 1138604, "3519": 760948, "3520": 689209,
+    "3521": 887172, "3522": 1330516, "3523": 1231374, "3524": 1386390,
+    "3525": 1377287, "3526": 1112956, "3527": 1027538, "3528": 893327,
+    "3529": 1159397, "3571": 301202, "3572": 156330, "3573": 879873,
+    "3574": 252085, "3575": 222334, "3576": 138613, "3577": 203552,
+    "3578": 2931611, "3579": 225120,
+}
 
 REGIONS = [
     ("3501", "Kabupaten Pacitan"), ("3502", "Kabupaten Ponorogo"),
@@ -204,6 +222,21 @@ def load_profiles() -> tuple[pd.DataFrame, str]:
     return geoportal_profiles(), "geoportal"
 
 
+def load_population() -> pd.DataFrame:
+    """Return the BPS population snapshot keyed to the app's regional codes."""
+    return pd.DataFrame([
+        {
+            "kode_wilayah": code,
+            "nama_wilayah": name,
+            "jumlah_penduduk": POPULATION_2025[code],
+            "tahun_penduduk": POPULATION_YEAR,
+            "sumber_penduduk": POPULATION_SOURCE_NAME,
+            "url_sumber_penduduk": POPULATION_SOURCE_URL,
+        }
+        for code, name in REGIONS
+    ])
+
+
 def save_uploaded_profiles(frame: pd.DataFrame) -> pd.DataFrame:
     cleaned = normalize_profiles(frame)
     if cleaned.empty:
@@ -342,12 +375,52 @@ def query_results(frame: pd.DataFrame, level: str, query_id: int) -> tuple[pd.Da
     if query_id == 6:
         return school_quality_by_region()
     selected, benchmarks = classify_profiles(frame, level)
-    if query_id in (1, 2):
+    if query_id == 1:
         metric = "murid_per_sekolah"
-        selected = selected.sort_values(metric, ascending=False)
-        title = f"Wilayah dengan murid per sekolah {level} tertinggi"
-        insight = "Rasio dihitung dari jumlah murid total dibagi jumlah sekolah total pada jenjang yang sama."
-        columns = ["nama_wilayah", "jumlah_murid_total", "jumlah_sekolah_total", metric, "sumber", "url_sumber"]
+        benchmark = benchmarks[metric]
+        selected = selected[selected["jumlah_sekolah_total"] > 0].copy()
+        selected["rerata_provinsi_murid_per_sekolah"] = benchmark
+        selected["selisih_dari_rerata"] = selected[metric] - benchmark
+        selected["selisih_persen"] = (
+            100 * selected["selisih_dari_rerata"] / benchmark if benchmark else 0.0
+        )
+        selected = selected.sort_values("selisih_dari_rerata", ascending=False)
+        title = "Murid per sekolah SMA dibanding rerata provinsi"
+        insight = "Setiap wilayah dibandingkan dengan rerata provinsi tertimbang, yaitu total murid SMA dibagi total sekolah SMA. Nilai selisih positif berada di atas rerata."
+        columns = ["nama_wilayah", "jumlah_murid_total", "jumlah_sekolah_total", metric,
+                   "rerata_provinsi_murid_per_sekolah", "selisih_dari_rerata", "selisih_persen",
+                   "sumber", "url_sumber"]
+    elif query_id == 2:
+        # The two level totals are kept separate for a transparent combined numerator.
+        per_level = enrich_profiles(frame[frame["jenjang"].isin(["SMA", "SMK"])].copy())
+        by_level = per_level.pivot_table(
+            index=["kode_wilayah", "nama_wilayah"], columns="jenjang",
+            values="jumlah_murid_total", aggfunc="sum", fill_value=0,
+        ).reset_index()
+        by_level.columns.name = None
+        if "SMA" not in by_level:
+            by_level["SMA"] = 0
+        if "SMK" not in by_level:
+            by_level["SMK"] = 0
+        by_level = by_level.rename(columns={"SMA": "jumlah_murid_sma", "SMK": "jumlah_murid_smk"})
+        population = load_population()
+        combined = by_level.merge(population, on=["kode_wilayah", "nama_wilayah"], how="inner")
+        combined["jumlah_murid_sma_smk"] = combined["jumlah_murid_sma"] + combined["jumlah_murid_smk"]
+        combined["murid_per_1000_penduduk"] = (
+            1000 * combined["jumlah_murid_sma_smk"] / combined["jumlah_penduduk"]
+        )
+        combined["sumber"] = "Data profil SMA/SMK aktif"
+        combined["url_sumber"] = ""
+        combined = combined.sort_values("murid_per_1000_penduduk", ascending=False)
+        title = "Murid SMA+SMK per 1.000 penduduk"
+        insight = f"Numerator menjumlahkan murid SMA dan SMK dari data aktif; denominator memakai jumlah penduduk BPS {POPULATION_YEAR}. Periode pendidikan dan penduduk ditampilkan terpisah karena tahun rujukannya berbeda."
+        columns = ["nama_wilayah", "jumlah_murid_sma", "jumlah_murid_smk", "jumlah_murid_sma_smk",
+                   "jumlah_penduduk", "murid_per_1000_penduduk", "tahun_penduduk",
+                   "sumber_penduduk", "url_sumber_penduduk"]
+        return combined[columns].fillna(0).reset_index(drop=True), {
+            "title": title, "insight": insight, "benchmarks": benchmarks,
+            "population_year": POPULATION_YEAR,
+        }
     elif query_id in (3, 4):
         metric = "murid_per_guru"
         title = f"Wilayah dengan murid per guru {level} tertinggi"

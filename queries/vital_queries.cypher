@@ -1,16 +1,36 @@
-// Set $level to 'SMA' or 'SMK' and $period to '2025/2026' for each query.
+// Set $period to the active education-data snapshot. For Q2 also set $population_year = 2025.
 
-// 01. Murid per sekolah SMA tertinggi.
-MATCH (w:Wilayah)-[:MEMILIKI_PROFIL]->(p:ProfilLayanan)-[:UNTUK_JENJANG]->(:Jenjang {kode: $level})
+// 01. Murid per sekolah SMA dibanding rerata tertimbang provinsi.
+MATCH (w:Wilayah)-[:MEMILIKI_PROFIL]->(p:ProfilLayanan {jenjang: 'SMA'})
 MATCH (p)-[:UNTUK_PERIODE]->(:PeriodeData {periode: $period})
 WHERE p.jumlahSekolahTotal > 0
+WITH collect({wilayah: w, profil: p}) AS rows,
+     sum(p.jumlahMuridTotal) AS totalMurid, sum(p.jumlahSekolahTotal) AS totalSekolah
+WITH rows, CASE WHEN totalSekolah = 0 THEN 0.0 ELSE toFloat(totalMurid) / totalSekolah END AS rerataProvinsi
+UNWIND rows AS row
+WITH row.wilayah AS w, row.profil AS p, rerataProvinsi,
+     toFloat(row.profil.jumlahMuridTotal) / row.profil.jumlahSekolahTotal AS rasio
 RETURN w.nama AS nama_wilayah, p.jumlahMuridTotal AS jumlah_murid_total,
-      p.jumlahSekolahTotal AS jumlah_sekolah_total,
-      toFloat(p.jumlahMuridTotal) / p.jumlahSekolahTotal AS murid_per_sekolah,
+      p.jumlahSekolahTotal AS jumlah_sekolah_total, rasio AS murid_per_sekolah,
+      rerataProvinsi AS rerata_provinsi_murid_per_sekolah,
+      rasio - rerataProvinsi AS selisih_dari_rerata,
+      CASE WHEN rerataProvinsi = 0 THEN 0.0 ELSE 100.0 * (rasio - rerataProvinsi) / rerataProvinsi END AS selisih_persen,
       p.sumber AS sumber, p.urlSumber AS url_sumber
-ORDER BY murid_per_sekolah DESC LIMIT 10;
+ORDER BY selisih_dari_rerata DESC;
 
-// 02. Murid per sekolah SMK tertinggi: jalankan kueri 01 dengan $level = 'SMK'.
+// 02. Murid SMA+SMK per 1.000 penduduk.
+MATCH (w:Wilayah)-[:MEMILIKI_PROFIL]->(p:ProfilLayanan)
+WHERE p.jenjang IN ['SMA', 'SMK'] AND p.periodeData = $period
+WITH w,
+     sum(CASE WHEN p.jenjang = 'SMA' THEN p.jumlahMuridTotal ELSE 0 END) AS muridSMA,
+     sum(CASE WHEN p.jenjang = 'SMK' THEN p.jumlahMuridTotal ELSE 0 END) AS muridSMK
+MATCH (w)-[:MEMILIKI_DATA_PENDUDUK]->(pop:DataPenduduk {tahun: $population_year})
+WITH w, pop, muridSMA, muridSMK, muridSMA + muridSMK AS muridGabungan
+RETURN w.nama AS nama_wilayah, muridSMA AS jumlah_murid_sma, muridSMK AS jumlah_murid_smk,
+      muridGabungan AS jumlah_murid_sma_smk, pop.jumlahPenduduk AS jumlah_penduduk,
+      1000.0 * muridGabungan / pop.jumlahPenduduk AS murid_per_1000_penduduk,
+      pop.tahun AS tahun_penduduk, pop.sumber AS sumber_penduduk, pop.urlSumber AS url_sumber_penduduk
+ORDER BY murid_per_1000_penduduk DESC;
 
 // 03. Murid per guru SMA tertinggi.
 MATCH (w:Wilayah)-[:MEMILIKI_PROFIL]->(p:ProfilLayanan)-[:UNTUK_JENJANG]->(:Jenjang {kode: $level})

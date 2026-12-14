@@ -13,6 +13,7 @@ import requests
 from flask import Flask, Response, abort, jsonify, render_template, request
 
 from data_service import (
+    POPULATION_YEAR,
     PTK_SOURCE_URL,
     classify_profiles,
     compare_region_profiles,
@@ -20,6 +21,7 @@ from data_service import (
     equity_statistics,
     filter_profiles_by_status,
     load_profiles,
+    load_population,
     query_results,
     region_capacity_needs,
 )
@@ -69,8 +71,8 @@ def inject_map_source():
     return {"map_source_url": MAP_SOURCE_URL}
 
 QUERY_SPECS = [
-    (1, "A", "Murid per sekolah SMA", "Kabupaten/kota mana yang memiliki murid rata-rata per sekolah SMA tertinggi?", "jumlah murid SMA total / jumlah sekolah SMA total", "Urutkan rasio menurun; SMA saja."),
-    (2, "A", "Murid per sekolah SMK", "Kabupaten/kota mana yang memiliki murid rata-rata per sekolah SMK tertinggi?", "jumlah murid SMK total / jumlah sekolah SMK total", "Urutkan rasio menurun; SMK saja."),
+    (1, "A", "Murid per sekolah vs rerata provinsi", "Bagaimana jumlah murid per sekolah SMA di tiap kabupaten/kota dibanding rerata tertimbang provinsi?", "rasio wilayah = murid SMA / sekolah SMA; rerata provinsi = total murid SMA / total sekolah SMA", "Tampilkan seluruh wilayah SMA dan selisih terhadap rerata provinsi."),
+    (2, "A", "Murid SMA+SMK per 1.000 penduduk", "Berapa jumlah murid SMA dan SMK per 1.000 penduduk di tiap kabupaten/kota?", "(murid SMA + murid SMK) / penduduk BPS × 1.000", f"SMA+SMK dari data pendidikan aktif; penduduk BPS {POPULATION_YEAR}."),
     (3, "B", "Murid per guru SMA", "Wilayah mana yang memiliki rasio murid per guru SMA tertinggi?", "jumlah murid SMA total / jumlah guru SMA total", "Urutkan rasio menurun; SMA saja."),
     (4, "B", "Murid per guru SMK", "Wilayah mana yang memiliki rasio murid per guru SMK tertinggi?", "jumlah murid SMK total / jumlah guru SMK total", "Urutkan rasio menurun; SMK saja."),
     (5, "C", "Penalaran kapasitas SMA", "Wilayah mana yang melampaui pembanding provinsi untuk kedua rasio SMA?", "murid/sekolah > acuan dan murid/guru > acuan", "Aturan: dua indikator di atas rerata tertimbang provinsi menjadi Prioritas tinjauan; satu indikator menjadi Perlu ditinjau."),
@@ -82,6 +84,27 @@ QUERY_SPECS = [
 
 def active_data():
     return load_profiles()
+
+
+_graph_sync_signature = None
+
+
+def sync_graph_data(profiles: pd.DataFrame) -> bool:
+    """Synchronize current local profiles and the BPS population snapshot once per change."""
+    global _graph_sync_signature
+    if not graph.connected:
+        return False
+    population = load_population()
+    profile_hash = pd.util.hash_pandas_object(profiles.astype(str), index=True).values.tobytes()
+    population_hash = pd.util.hash_pandas_object(population.astype(str), index=True).values.tobytes()
+    signature = (profile_hash, population_hash)
+    if signature == _graph_sync_signature:
+        return True
+    result = graph.import_profiles(profiles, population)
+    if result.get("ok"):
+        _graph_sync_signature = signature
+        return True
+    return False
 
 
 def format_rows(records):
@@ -310,11 +333,13 @@ def queries():
     level = "SMA" if query_id in (1, 3, 5, 7) else "SMK"
     result_frame, detail = query_results(profiles, level, query_id)
     period = str(profiles["periode_data"].iloc[0]) if not profiles.empty else ""
-    graph_rows = graph.run_vital_query(query_id, level, period) if dataset_mode == "csv" else None
-    execution_source = "Neo4j · Cypher" if graph_rows else (
+    graph_rows = None
+    if sync_graph_data(profiles):
+        graph_rows = graph.run_vital_query(query_id, level, period, POPULATION_YEAR)
+    execution_source = "Neo4j · Cypher" if graph_rows is not None else (
         "GeoPortal · agregasi lokal" if dataset_mode == "geoportal" else "Pandas · mode lokal"
     )
-    rows = format_rows(graph_rows if graph_rows else result_frame.to_dict(orient="records"))
+    rows = format_rows(graph_rows if graph_rows is not None else result_frame.to_dict(orient="records"))
     return render_template(
         "queries.html", page="queries", specs=QUERY_SPECS, selected=spec,
         rows=rows, detail=detail, execution_source=execution_source,
