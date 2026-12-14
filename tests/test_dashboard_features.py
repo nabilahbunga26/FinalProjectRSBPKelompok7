@@ -203,3 +203,79 @@ class SchoolQualityQueryTest(unittest.TestCase):
         schools = school_rows()
         self.assertEqual(len(schools), 3683)
         self.assertEqual(len({r["kode_wilayah"] for r in schools}), 38)
+
+
+class PrivateDependencyAndPriorityPublicSchoolQueryTests(unittest.TestCase):
+    def test_query_7_measures_private_dependency_and_private_quality(self):
+        import data_service
+        rows = [  # (wilayah, status, bintang, akreditasi, murid)
+            ("A", "Negeri", 4, "A", 100),
+            ("A", "Swasta", 2, "B", 200),  # swasta mutu rendah (bintang 2)
+            ("A", "Swasta", 4, "A", 100),  # swasta mutu baik
+            ("B", "Negeri", 4, "A", 300),
+            ("B", "Swasta", 3, "C", 100),  # swasta mutu rendah (akreditasi C)
+        ]
+        fake = [
+            {"npsn": str(i), "nama_wilayah": w, "status": st, "bintang": b, "akreditasi": ak, "murid": m}
+            for i, (w, st, b, ak, m) in enumerate(rows)
+        ]
+        with patch.object(data_service, "school_rows", lambda: fake):
+            result, detail = data_service.query_results(pd.DataFrame(), "SMA", 7)
+        self.assertFalse(detail.get("unavailable", False))
+        got = result.set_index("nama_wilayah")
+        self.assertEqual(list(got.index), ["A", "B"])  # porsi murid swasta A (75%) > B (25%)
+        self.assertEqual(got.loc["A", "jumlah_sekolah_swasta"], 2)
+        self.assertAlmostEqual(got.loc["A", "porsi_sekolah_swasta_pct"], 100 * 2 / 3)
+        self.assertAlmostEqual(got.loc["A", "porsi_murid_swasta_pct"], 75.0)
+        self.assertEqual(got.loc["A", "swasta_mutu_rendah"], 1)
+        self.assertAlmostEqual(got.loc["A", "porsi_swasta_mutu_rendah_pct"], 50.0)
+        self.assertAlmostEqual(got.loc["A", "rata_bintang_swasta"], 3.0)
+        self.assertEqual(got.loc["B", "swasta_mutu_rendah"], 1)
+        self.assertAlmostEqual(got.loc["B", "porsi_swasta_mutu_rendah_pct"], 100.0)
+
+    def test_query_8_lists_crowded_public_schools_in_priority_regions(self):
+        import data_service
+        profiles = pd.DataFrame([
+            # Wilayah 1 (SMA): tinggi murid/sekolah & murid/guru -> Prioritas tinjauan
+            {"kode_wilayah": "1", "nama_wilayah": "Kabupaten Prioritas", "jenjang": "SMA", "periode_data": "2025/2026",
+             "jumlah_sekolah_negeri": 1, "jumlah_sekolah_swasta": 0, "jumlah_guru_negeri": 20, "jumlah_guru_swasta": 0,
+             "jumlah_murid_negeri": 1000, "jumlah_murid_swasta": 0, "sumber": "Uji", "url_sumber": ""},
+            # Wilayah 2 (SMA): rendah -> Pemantauan
+            {"kode_wilayah": "2", "nama_wilayah": "Kabupaten Aman", "jenjang": "SMA", "periode_data": "2025/2026",
+             "jumlah_sekolah_negeri": 2, "jumlah_sekolah_swasta": 0, "jumlah_guru_negeri": 40, "jumlah_guru_swasta": 0,
+             "jumlah_murid_negeri": 200, "jumlah_murid_swasta": 0, "sumber": "Uji", "url_sumber": ""},
+        ], columns=CSV_COLUMNS)
+        fake_schools = [
+            {"npsn": "101", "nama": "SMAN 1 PRIORITAS", "jenjang": "SMA", "status": "Negeri",
+             "akreditasi": "A", "bintang": 4, "murid": 1500, "kode_wilayah": "1", "nama_wilayah": "Kabupaten Prioritas"},
+            {"npsn": "102", "nama": "SMAS SWASTA BESAR", "jenjang": "SMA", "status": "Swasta",
+             "akreditasi": "A", "bintang": 4, "murid": 2000, "kode_wilayah": "1", "nama_wilayah": "Kabupaten Prioritas"},
+            {"npsn": "103", "nama": "SMKN 1 PRIORITAS", "jenjang": "SMK", "status": "Negeri",
+             "akreditasi": "A", "bintang": 3, "murid": 1800, "kode_wilayah": "1", "nama_wilayah": "Kabupaten Prioritas"},
+            {"npsn": "201", "nama": "SMAN 1 AMAN", "jenjang": "SMA", "status": "Negeri",
+             "akreditasi": "A", "bintang": 3, "murid": 1900, "kode_wilayah": "2", "nama_wilayah": "Kabupaten Aman"},
+        ]
+        with patch.object(data_service, "school_rows", lambda: fake_schools):
+            result, detail = data_service.query_results(profiles, "SMK", 8)
+        self.assertFalse(detail.get("unavailable", False))
+        # Hanya SMAN 1 PRIORITAS (Negeri, SMA, wilayah Prioritas tinjauan) yang boleh muncul
+        self.assertEqual(list(result["nama_sekolah"]), ["SMAN 1 PRIORITAS"])
+        self.assertEqual(result.iloc[0]["kategori_penalaran"], "Prioritas tinjauan")
+        self.assertEqual(int(result.iloc[0]["murid"]), 1500)
+
+    def test_query_7_and_8_run_on_active_dataset_and_web_routes(self):
+        profiles, _ = load_profiles()
+        q7, d7 = query_results(profiles, "SMA", 7)
+        q8, d8 = query_results(profiles, "SMK", 8)
+        self.assertFalse(d7.get("unavailable", False))
+        self.assertFalse(d8.get("unavailable", False))
+        self.assertEqual(len(q7), 38)
+        self.assertTrue((q7["porsi_murid_swasta_pct"].diff().dropna() <= 0).all())
+        self.assertEqual(len(q8), 20)
+        self.assertTrue((q8["murid"].diff().dropna() <= 0).all())
+        self.assertTrue((q8["kategori_penalaran"] == "Prioritas tinjauan").all())
+
+        client = web_app.app.test_client()
+        for qid in (7, 8):
+            response = client.get(f"/kueri?id={qid}")
+            self.assertEqual(response.status_code, 200)
