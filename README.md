@@ -54,7 +54,7 @@ Untuk memperbarui salinan peta dari sumber, jalankan `python scripts/build_map_d
 
 Jumlah guru negeri/swasta dijumlahkan per kabupaten/kota dari ekspor Data Induk PTK per satuan pendidikan (kolom Status) di `data/sumber/ptk/`; ekspor total per wilayah disimpan di folder yang sama sebagai pembanding. Data mencakup 38 wilayah; penjumlahan negeri+swasta cocok dengan total resmi masing-masing jenjang (SMA 34.878; SMK 50.622 guru). Data induk menampilkan pembaruan 7 Desember 2026. Rasio murid/guru membagi murid GeoPortal dengan guru Data Induk PTK, sehingga rasio ini merupakan gabungan dua snapshot dan bukan statistik resmi satu tabel tunggal.
 
-Kueri vital 01 membandingkan murid per sekolah SMA di setiap wilayah dengan rasio agregat SMA provinsi. Kueri 02 menjumlahkan murid SMA+SMK per 1.000 penduduk; denominator menggunakan tabel BPS Jawa Timur 2025 dan tersimpan sebagai snapshot berkode wilayah. Perbedaan tahun rujukan ditampilkan di halaman kueri.
+Kueri vital 01 membandingkan murid per sekolah SMA di setiap wilayah dengan rasio agregat SMA provinsi. Kueri 02 merangking wilayah dengan murid SMA+SMK per 1.000 penduduk paling rendah; denominator menggunakan snapshot BPS Jawa Timur 2026 di `data/sumber/bps/penduduk_kabkota_jatim_2026.csv` dan diimpor sebagai node `DataPenduduk`. Perbedaan tahun rujukan ditampilkan di halaman kueri.
 
 ## Menjalankan lokal
 

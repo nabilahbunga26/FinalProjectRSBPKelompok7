@@ -72,7 +72,7 @@ def inject_map_source():
 
 QUERY_SPECS = [
     (1, "A", "Murid per sekolah vs rerata provinsi", "Bagaimana jumlah murid per sekolah SMA di tiap kabupaten/kota dibanding rerata tertimbang provinsi?", "rasio wilayah = murid SMA / sekolah SMA; rerata provinsi = total murid SMA / total sekolah SMA", "Tampilkan seluruh wilayah SMA dan selisih terhadap rerata provinsi."),
-    (2, "A", "Murid SMA+SMK per 1.000 penduduk", "Berapa jumlah murid SMA dan SMK per 1.000 penduduk di tiap kabupaten/kota?", "(murid SMA + murid SMK) / penduduk BPS × 1.000", f"SMA+SMK dari data pendidikan aktif; penduduk BPS {POPULATION_YEAR}."),
+    (2, "A", "Murid SMA+SMK per 1.000 penduduk", "Kabupaten/kota mana yang memiliki murid SMA+SMK per 1.000 penduduk paling rendah?", "(murid SMA + murid SMK) / penduduk BPS × 1.000", f"Urutkan terendah; penduduk BPS {POPULATION_YEAR}."),
     (3, "B", "Murid per guru SMA", "Wilayah mana yang memiliki rasio murid per guru SMA tertinggi?", "jumlah murid SMA total / jumlah guru SMA total", "Urutkan rasio menurun; SMA saja."),
     (4, "B", "Murid per guru SMK", "Wilayah mana yang memiliki rasio murid per guru SMK tertinggi?", "jumlah murid SMK total / jumlah guru SMK total", "Urutkan rasio menurun; SMK saja."),
     (5, "C", "Penalaran kapasitas SMA", "Wilayah mana yang melampaui pembanding provinsi untuk kedua rasio SMA?", "murid/sekolah > acuan dan murid/guru > acuan", "Aturan: dua indikator di atas rerata tertimbang provinsi menjadi Prioritas tinjauan; satu indikator menjadi Perlu ditinjau."),

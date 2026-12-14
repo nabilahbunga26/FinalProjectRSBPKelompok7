@@ -180,7 +180,7 @@ class GraphService:
         except Exception as exc:
             return {"ok": False, "message": f"Impor Neo4j gagal: {exc.__class__.__name__}"}
 
-    def run_vital_query(self, query_id: int, level: str, period: str, population_year: int = 2025) -> list[dict[str, Any]] | None:
+    def run_vital_query(self, query_id: int, level: str, period: str, population_year: int = 2026) -> list[dict[str, Any]] | None:
         if self.driver is None or query_id not in QUERY_CODE:
             return None
         try:

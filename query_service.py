@@ -26,7 +26,7 @@ RETURN w.nama AS nama_wilayah, muridSMA AS jumlah_murid_sma, muridSMK AS jumlah_
        muridGabungan AS jumlah_murid_sma_smk, pop.jumlahPenduduk AS jumlah_penduduk,
        1000.0 * muridGabungan / pop.jumlahPenduduk AS murid_per_1000_penduduk,
        pop.tahun AS tahun_penduduk, pop.sumber AS sumber_penduduk, pop.urlSumber AS url_sumber_penduduk
-ORDER BY murid_per_1000_penduduk DESC""",
+ORDER BY murid_per_1000_penduduk ASC""",
     3: """MATCH (w:Wilayah)-[:MEMILIKI_PROFIL]->(p:ProfilLayanan)-[:UNTUK_JENJANG]->(:Jenjang {kode: $level})
 MATCH (p)-[:UNTUK_PERIODE]->(:PeriodeData {periode: $period})
 WHERE p.jumlahGuruTotal > 0
