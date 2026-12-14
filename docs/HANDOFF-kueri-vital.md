@@ -12,8 +12,8 @@ Kueri yang ada di kode masih mengikuti rancangan lama: setiap anggota punya **sa
 
 | Anggota (klaster) | Kueri di slide PPT | Kondisi di kode sekarang | Yang perlu dikerjakan |
 |---|---|---|---|
-| **Nabilah** (A) | **Q1** Kab/kota dengan murid per sekolah tertinggi dibanding rata-rata provinsi | Q1 sudah ada (murid per sekolah SMA, 10 teratas), tapi belum dibandingkan dengan rata-rata provinsi | Tambahkan kolom pembanding/selisih terhadap rata-rata provinsi |
-| | **Q2** Murid SMA+SMK per 1.000 penduduk paling rendah | Q2 di kode = Q1 untuk SMK (duplikat) | **Butuh data penduduk per kab/kota** (belum ada, lihat bagian 3). Tulis ulang Q2 |
+| **Nabilah** (A) | **Q1** Kab/kota dengan murid per sekolah tertinggi dibanding rata-rata provinsi | ✅ Sudah sesuai slide dan jalan di Neo4j (rerata 366,0; selisih dan persen) | – |
+| | **Q2** Murid SMA+SMK per 1.000 penduduk paling rendah | ✅ Sudah sesuai slide dan jalan di Neo4j (node `DataPenduduk` BPS 2026) | – |
 | **Jeihan** (B) | **Q3** Wilayah yang satu gurunya menangani murid paling banyak | Q3 sudah ada (murid per guru SMA) | Pertimbangkan menggabungkan SMA+SMK atau memakai parameter jenjang |
 | | **Q4** Perbandingan murid SMK : SMA yang paling berbeda dari rata-rata provinsi | Q4 di kode = Q3 untuk SMK (duplikat) | Tulis ulang Q4. Datanya sudah ada (dua `ProfilLayanan` per wilayah) |
 | **Angela** (C) | **Q5** Wilayah Prioritas tinjauan dan indikator pemicunya | ✅ Sudah sesuai dan jalan di Neo4j | – |
@@ -96,13 +96,13 @@ Tips agar kueri "vital" menurut ketentuan dosen:
 
 - `data/sumber/ptk/`: ekspor Data Induk PTK (guru SMA/SMK per wilayah dan per sekolah, 7 Des 2026). Total cocok dengan angka resmi: SMA 34.878, SMK 50.622
 - `scripts/build_profil_layanan.py`: membuat CSV 76 profil (sekolah dan murid dari GeoPortal, guru negeri/swasta dari PTK)
-- Neo4j: 7.714 node, 11.697 relasi, 12 jenis relasi, 28 label (termasuk 3.683 `Sekolah` dan `Koordinat`); aturan penalaran (`CLASSIFY_CYPHER`) mengisi kategori `HasilAnalisis` saat impor
+- Neo4j: 7.752 node, 11.735 relasi, 13 jenis relasi, 29 label (termasuk 3.683 `Sekolah`, `Koordinat`, dan 38 `DataPenduduk`); aturan penalaran (`CLASSIFY_CYPHER`) mengisi kategori `HasilAnalisis` saat impor
 - Penalaran kelompok sesuai dokumen rancangan: **aturan berbasis rule** (dua rasio di atas rata-rata provinsi = Prioritas tinjauan)
 - Ke-18 test lolos
 
 ## 7. Checklist pengumpulan kelompok
 
-- [ ] Kueri Q1–Q8 disamakan dengan slide (bagian 1). Q5 dan Q6 (Angela) sudah selesai
+- [ ] Kueri Q1–Q8 disamakan dengan slide (bagian 1). Q1, Q2 (Nabilah), Q5, dan Q6 (Angela) sudah selesai
 - [x] Node `Sekolah` di Neo4j (bagian 2)
 - [x] Data penduduk untuk Q2 (bagian 3), tinggal dimuat ke graph
 - [ ] Screenshot setiap kueri dari web, dengan label "Neo4j · Cypher"
@@ -125,8 +125,7 @@ Pembagian tugas non-kueri di bawah ini masih **usulan**. Silakan ditukar sesuai 
 
 | Tugas | File |
 |---|---|
-| Q1: tambahkan rata-rata provinsi dan selisih tiap wilayah. Contohnya bisa dari cara Q5 menghitung benchmark berbobot (`sum(murid)/sum(sekolah)` se-provinsi) | `query_service.py` `QUERY_CODE[1]`, `queries/vital_queries.cypher` blok `// 01.`, `app.py` `QUERY_SPECS[1]`, `data_service.py` `query_results()` |
-| Q2: murid SMA+SMK per 1.000 penduduk. CSV penduduk sudah ada (bagian 3). Muat sebagai properti `jumlah_penduduk` di `KabupatenKota` lewat `IMPORT_CYPHER` di `graph_service.py`, lalu tulis ulang Q2 | sama seperti Q1, ditambah `graph_service.py` |
+| ✅ Q1 dan Q2 selesai di kode, file Cypher laporan, screenshot (`kueri-01.png`, `kueri-02.png`), dan teks laporan (ditulis Angela, **tolong dibaca dan dicek**) | – |
 | Fitur web versi akhir dan screenshot halaman utama/dashboard | `templates/`, `static/`, laporan subbab "Rancangan Fitur" dan "Teknologi" |
 | Test Q1/Q2 | `tests/test_dashboard_features.py` |
 
@@ -174,9 +173,9 @@ Perbedaan ini sudah dimasukkan ke laporan sebagai tabel "Perubahan dari Rancanga
 | Lokasi sekolah | `BERLOKASI_DI` | `BERADA_DI` | Ganti nama, atau jelaskan |
 | Akreditasi dan mutu | Node `Akreditasi` dan `KategoriMutu` (`TERAKREDITASI`, `MEMILIKI_MUTU`) | Properti di node `Sekolah` | **Perlu diputuskan**: dijadikan node seperti di PPT (memenuhi rancangan dan menambah relasi) atau tetap properti |
 | Koordinat | `KoordinatTerverifikasi` | `Koordinat` | Cukup dijelaskan |
-| Ukuran graph | ±3.800 node, ±4.000 relasi | 7.714 node, 11.697 relasi, 28 label, 41 properti | Lebih dari target |
+| Ukuran graph | ±3.800 node, ±4.000 relasi | 7.752 node, 11.735 relasi, 29 label, 43 properti | Lebih dari target |
 | Penalaran | Rule IF-THEN, rencana tambahan GDS | Rule IF-THEN sudah ada. GDS belum dikerjakan | **Perlu diputuskan**: dikerjakan, atau hapus dari rencana |
 | Penduduk BPS | Atribut wilayah | CSV BPS 2026 sudah ada, belum dimuat ke graph | Dimuat bersama Q2 (bagian 3) |
-| Progres kueri | 4 dari 8 selesai | Q5 dan Q6 sesuai slide. Q1, Q3, dan Q7 baru sebagian. Q2, Q4, dan Q8 masih duplikat | Lihat bagian 1 |
+| Progres kueri | 4 dari 8 selesai | Q1, Q2, Q5, dan Q6 sesuai slide. Q3 dan Q7 baru sebagian. Q4 dan Q8 masih duplikat | Lihat bagian 1 |
 
 Yang **tidak berubah**: latar belakang, tujuan, pengguna, cakupan (38 kab/kota, 3.683 sekolah, TA 2025/2026), alur kerja, 6 fitur web, 5 paper kajian tren, dan 8 pertanyaan kebijakan.

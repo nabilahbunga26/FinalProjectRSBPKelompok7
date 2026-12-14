@@ -113,9 +113,9 @@ Python, Flask, Jinja2, HTML/CSS/Bootstrap, Chart.js, Leaflet, Pandas, Neo4j (Cyp
 
 % =====================================================================
 \section{Kajian Tren}
-\begin{table}[H]\centering\small\caption{Kajian tren penelitian terkait (paper terbit tahun 2020 atau sesudahnya)}
-\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.6cm}YY}\toprule
-\textbf{Jurnal/Seminar dan Link Paper} & \textbf{Novelty} & \textbf{Keterkaitan dengan Aplikasi (diterapkan/dimodifikasi/pembeda)}\\\midrule
+\begin{table}[H]\centering\footnotesize\caption{Kajian tren penelitian terkait (paper terbit tahun 2020 atau sesudahnya)}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{5.6cm}YY}\toprule
+\textbf{Jurnal/Seminar dan Link Paper} & \textbf{Novelty} & \textbf{Keterkaitan dengan Aplikasi (diterapkan / dimodifikasi / pembeda)}\\\midrule
 Muhaimin dkk. (2022). The spatial justice of school distribution in Jakarta. \textit{Heliyon} 8(11). \url{https://doi.org/10.1016/j.heliyon.2022.e11369} & Mengukur akses jalan kaki ke sekolah dengan metode radius vs jaringan jalan. & \textbf{Pembeda}: kami mengukur beban murid per wilayah, bukan jarak ke sekolah.\\\midrule
 Bakari \& Sidik (2025). Spatial Inequality and Accessibility of Senior High School Education in Bonebolango Regency. \textit{Scaffolding} 7(2). \url{https://ejournal.insuriponorogo.ac.id/index.php/scaffolding/article/view/7526} & Menggabungkan data sekolah dan BPS untuk menghitung daya tampung dan menentukan wilayah prioritas. & \textbf{Dimodifikasi}: ide prioritas berbasis daya tampung kami pakai untuk 38 kab/kota dan disimpan sebagai graph.\\\midrule
 Albreiki dkk. (2024). Clustering-based knowledge graphs and entity-relation representation improves the detection of at risk students. \textit{Educ. Inf. Technol.} 29. \url{https://doi.org/10.1007/s10639-023-11938-8} & Knowledge graph di Neo4j dan clustering untuk menandai mahasiswa yang berisiko gagal. & \textbf{Dimodifikasi}: pola graph dan klasifikasi kami terapkan ke wilayah, dengan aturan yang mudah dijelaskan.\\\midrule
@@ -138,6 +138,7 @@ Indikator & RasioMuridPerSekolah / RasioMuridPerGuru; \texttt{nilai}, \texttt{ru
 HasilAnalisis & PrioritasTinjauan / PerluDitinjau / Pemantauan; \texttt{kategori}, \texttt{indikatorPemicu}, nilai rasio dan nilai acuan, \texttt{waktuAnalisis}\\
 Sekolah & SekolahSMA / SekolahSMK; \texttt{npsn}, \texttt{nama}, \texttt{status}, \texttt{akreditasi}, \texttt{mutu}, \texttt{bintang}, \texttt{murid}\\
 Koordinat & \texttt{latitude}, \texttt{longitude}, \texttt{tanggalPembaruan}\\
+DataPenduduk & \texttt{kodeWilayah}, \texttt{jumlahPenduduk}, \texttt{tahun}, \texttt{sumber}, \texttt{urlSumber} (BPS 2026)\\
 \bottomrule\end{tabularx}\end{table}
 
 \subsection{Relasi}
@@ -156,17 +157,18 @@ MEREPRESENTASIKAN\_PERIODE & (SumberData)$\rightarrow$(PeriodeData)\\
 BERADA\_DI & (Sekolah)$\rightarrow$(KabupatenKota)\\
 BERJENJANG & (Sekolah)$\rightarrow$(Jenjang)\\
 MEMILIKI\_KOORDINAT & (Sekolah)$\rightarrow$(Koordinat)\\
+MEMILIKI\_DATA\_PENDUDUK & (Wilayah)$\rightarrow$(DataPenduduk)\\
 \bottomrule\end{tabularx}\end{table}
 
 \subsection{Pemenuhan Ketentuan}
 \begin{table}[H]\centering\caption{Ukuran graph di Neo4j dibandingkan dengan ketentuan tugas}
 \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.9cm}>{\raggedright\arraybackslash}p{3.9cm}Y}\toprule
 \textbf{Ketentuan} & \textbf{Syarat} & \textbf{Realisasi}\\\midrule
-Label node & $\geq$ 8, ada hierarki $\geq$ 2 tingkat & 28 label, hierarki 3 tingkat (misalnya \texttt{Wilayah} $\rightarrow$ \texttt{WilayahAdministratif} $\rightarrow$ \texttt{KabupatenKota})\\
-Jenis relasi & $\geq$ 8 & 12\\
-Jenis atribut & $\geq$ 10 & 41 property key\\
-Node & $\geq$ 80 & 7.714\\
-Relasi antar-instance & $\geq$ 100 & 11.697\\
+Label node & $\geq$ 8, ada hierarki $\geq$ 2 tingkat & 29 label, hierarki 3 tingkat (misalnya \texttt{Wilayah} $\rightarrow$ \texttt{WilayahAdministratif} $\rightarrow$ \texttt{KabupatenKota})\\
+Jenis relasi & $\geq$ 8 & 13\\
+Jenis atribut & $\geq$ 10 & 43 property key\\
+Node & $\geq$ 80 & 7.752\\
+Relasi antar-instance & $\geq$ 100 & 11.735\\
 \bottomrule\end{tabularx}\end{table}
 \lstinputlisting[caption={Cypher penghitung jumlah node dan relasi}]{cypher/hitung_graph.cypher}
 \gambar{neo4j-skema.png}{0.95}{Skema graph di Neo4j (\texttt{CALL db.schema.visualization()})}
@@ -179,7 +181,7 @@ Sumber jumlah sekolah, guru, murid & BPS (SumberBPS\_SMA / SumberBPS\_SMK) & Sek
 Periode & \texttt{PeriodePendidikan $>$ TahunAjaran} (\texttt{tahunAjaran}, \texttt{semester}) & \texttt{PeriodePendidikan:}\allowbreak\texttt{PeriodeData} dengan properti \texttt{periode} = 2025/2026\\
 \todo{Relasi node Sekolah} & \texttt{BERLOKASI\_DI}, \texttt{BERJENJANG}, \texttt{TERAKREDITASI}$\rightarrow$Akreditasi, \texttt{MEMILIKI\_MUTU}$\rightarrow$KategoriMutu & \todo{Saat ini: \texttt{BERADA\_DI}, \texttt{BERJENJANG}, \texttt{MEMILIKI\_KOORDINAT}; akreditasi dan mutu disimpan sebagai properti. Putuskan apakah disamakan dengan rancangan.}\\
 Koordinat & \texttt{KoordinatTerverifikasi} & \texttt{Koordinat} (titik GeoPortal, belum diverifikasi silang)\\
-Ukuran graph & $\pm$3.800 node, $\pm$4.000 relasi, 13 jenis relasi & 7.714 node, 11.697 relasi, 12 jenis relasi (node \texttt{Koordinat} menambah 3.683 node)\\
+Ukuran graph & $\pm$3.800 node, $\pm$4.000 relasi, 13 jenis relasi & 7.752 node, 11.735 relasi, 13 jenis relasi (node \texttt{Koordinat} menambah 3.683 node, \texttt{DataPenduduk} 38 node)\\
 Penalaran & Aturan IF--THEN; rencana tambahan algoritma graph GDS & Aturan IF--THEN diimplementasikan (\texttt{CLASSIFY\_CYPHER}). \todo{GDS: dikerjakan atau dihapus dari rencana}\\
 \bottomrule\end{tabularx}\end{table}
 
@@ -204,12 +206,31 @@ Setiap anggota menyusun dua kueri vital yang menjawab satu pertanyaan kebijakan 
 \subsubsection{Q1: Murid per sekolah tertinggi dibanding rata-rata provinsi}
 \textbf{Pertanyaan:} Kabupaten/kota mana yang rata-rata murid per sekolahnya paling tinggi dibanding rata-rata provinsi?\\
 \textbf{Insight:} menemukan wilayah dengan sekolah paling padat.
-\todo{Kueri belum final. Cypher, penjelasan, dan screenshot hasil web ditambahkan setelah kueri selesai.}
+
+Data mentah hanya berisi jumlah murid dan sekolah per wilayah. Kueri ini menambahkan pembanding provinsi, sehingga terlihat seberapa jauh setiap wilayah berada di atas atau di bawah rata-rata.
+\lstinputlisting[basicstyle=\ttfamily\scriptsize,caption={Cypher Q1 (parameter \texttt{\$period} = '2025/2026')}]{cypher/q01_nabilah.cypher}
+\begin{enumerate}
+\item Kueri menelusuri \texttt{(:Wilayah)-[:MEMILIKI\_PROFIL]->(:ProfilLayanan)} untuk jenjang SMA dan \texttt{UNTUK\_PERIODE} ke periode 2025/2026.
+\item \texttt{collect} dan \texttt{sum} menghitung rerata provinsi tertimbang: total murid SMA dibagi total sekolah SMA.
+\item \texttt{UNWIND} membuka kembali setiap wilayah, lalu menghitung rasio wilayah, selisih terhadap rerata, dan selisih dalam persen.
+\item Hasil diurutkan dari selisih terbesar.
+\end{enumerate}
+Rerata provinsi adalah 366,0 murid per sekolah SMA. Kabupaten Kediri berada paling atas dengan 652,6 murid per sekolah (78,3\% di atas rerata), disusul Kabupaten Madiun (637,2) dan Kabupaten Nganjuk (633,5). Sebaliknya, Kabupaten Sampang (153,4) dan Kabupaten Pamekasan (168,1) berada lebih dari 50\% di bawah rerata.
+\gambar{kueri-01.png}{0.95}{Hasil Q1 di web aplikasi (10 wilayah teratas dari 38; label ``Neo4j $\cdot$ Cypher'')}
 
 \subsubsection{Q2: Murid SMA+SMK per 1.000 penduduk}
 \textbf{Pertanyaan:} Wilayah mana yang jumlah murid SMA+SMK per 1.000 penduduknya paling rendah?\\
 \textbf{Insight:} menemukan wilayah yang daya tampungnya mungkin kurang.
-\todo{Kueri belum final. Cypher, penjelasan, dan screenshot hasil web ditambahkan setelah kueri selesai.}
+
+Kueri ini menggabungkan dua sumber dalam graph: profil pendidikan (GeoPortal) dan data penduduk BPS 2026 yang dimuat sebagai node \texttt{DataPenduduk}.
+\lstinputlisting[basicstyle=\ttfamily\scriptsize,caption={Cypher Q2 (parameter \texttt{\$period} = '2025/2026', \texttt{\$population\_year} = 2026)}]{cypher/q02_nabilah.cypher}
+\begin{enumerate}
+\item Kueri menjumlahkan murid SMA dan SMK dari dua \texttt{ProfilLayanan} milik setiap wilayah.
+\item Setiap wilayah dihubungkan ke node \texttt{DataPenduduk} tahun 2026 lewat relasi \texttt{MEMILIKI\_DATA\_PENDUDUK}.
+\item Rasio = (murid SMA + murid SMK) / jumlah penduduk $\times$ 1.000, diurutkan dari yang terendah.
+\end{enumerate}
+Rata-rata provinsi adalah 32,0 murid SMA+SMK per 1.000 penduduk. Nilai terendah ada di Kabupaten Sumenep (17,5), Kabupaten Sampang (21,3), dan Kabupaten Lumajang (21,7). Kota-kota memiliki nilai tertinggi (Kota Blitar 106,9) karena juga menampung murid dari kabupaten sekitarnya, sehingga nilai rendah di kabupaten perlu dibaca bersama data kota tetangganya. Tahun data penduduk (2026) dan tahun ajaran (2025/2026) ditampilkan terpisah.
+\gambar{kueri-02.png}{0.95}{Hasil Q2 di web aplikasi (10 wilayah terendah dari 38; label ``Neo4j $\cdot$ Cypher'')}
 
 % ---------------------------------------------------------------------
 \subsection{Jeihan Shawmy Prasetya (Klaster B)}
