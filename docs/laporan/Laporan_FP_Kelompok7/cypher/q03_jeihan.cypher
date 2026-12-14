@@ -1,7 +1,11 @@
-// TODO: masih versi lama, ganti sesuai pertanyaan di slide PPT
-MATCH (w:Wilayah)-[:MEMILIKI_PROFIL]->(p:ProfilLayanan)-[:UNTUK_JENJANG]->(:Jenjang {kode: $level})
-MATCH (p)-[:UNTUK_PERIODE]->(:PeriodeData {periode: $period})
-WHERE p.jumlahGuruTotal > 0
+// Q3: murid per guru SMA tertinggi, dibanding acuan provinsi (set $period = '2025/2026')
+MATCH (prov:Provinsi)<-[:BAGIAN_DARI]-(:KabupatenKota)-[:MEMILIKI_PROFIL]->(pp:ProfilLayanan {jenjang: 'SMA', periodeData: $period})
+WITH prov, toFloat(sum(pp.jumlahMuridTotal)) / sum(pp.jumlahGuruTotal) AS acuan
+MATCH (prov)<-[:BAGIAN_DARI]-(w:KabupatenKota)-[:MEMILIKI_PROFIL]->(p:ProfilLayanan {jenjang: 'SMA', periodeData: $period})-[:DIKLASIFIKASIKAN_SEBAGAI]->(h:HasilAnalisis)
+MATCH (s:SekolahSMA)-[:BERADA_DI]->(w)
+WITH w, p, h, acuan, toFloat(p.jumlahMuridTotal) / p.jumlahGuruTotal AS rasio,
+     sum(CASE WHEN s.bintang IN [1,2] OR s.akreditasi IN ['C','Belum Terakreditasi','Tidak Terakreditasi'] THEN s.murid ELSE 0 END) AS murid_mutu_rendah
 RETURN w.nama AS nama_wilayah, p.jumlahMuridTotal AS jumlah_murid_total, p.jumlahGuruTotal AS jumlah_guru_total,
-       toFloat(p.jumlahMuridTotal) / p.jumlahGuruTotal AS murid_per_guru, p.sumber AS sumber, p.urlSumber AS url_sumber
-ORDER BY murid_per_guru DESC LIMIT 10;
+       rasio AS murid_per_guru, acuan AS acuan_provinsi, rasio - acuan AS selisih,
+       h.kategori AS kategori_penalaran, murid_mutu_rendah
+ORDER BY selisih DESC LIMIT 10;

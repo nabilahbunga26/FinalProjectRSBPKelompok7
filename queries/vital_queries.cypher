@@ -32,17 +32,37 @@ RETURN w.nama AS nama_wilayah, muridSMA AS jumlah_murid_sma, muridSMK AS jumlah_
       pop.tahun AS tahun_penduduk, pop.sumber AS sumber_penduduk, pop.urlSumber AS url_sumber_penduduk
 ORDER BY murid_per_1000_penduduk ASC;
 
-// 03. Murid per guru SMA tertinggi.
-MATCH (w:Wilayah)-[:MEMILIKI_PROFIL]->(p:ProfilLayanan)-[:UNTUK_JENJANG]->(:Jenjang {kode: $level})
-MATCH (p)-[:UNTUK_PERIODE]->(:PeriodeData {periode: $period})
-WHERE p.jumlahGuruTotal > 0
-RETURN w.nama AS nama_wilayah, p.jumlahMuridTotal AS jumlah_murid_total,
-      p.jumlahGuruTotal AS jumlah_guru_total,
-      toFloat(p.jumlahMuridTotal) / p.jumlahGuruTotal AS murid_per_guru,
-      p.sumber AS sumber, p.urlSumber AS url_sumber
-ORDER BY murid_per_guru DESC LIMIT 10;
+// 03. Murid per guru SMA tertinggi dibanding acuan provinsi, beserta hasil penalaran dan murid di sekolah mutu rendah.
+// Acuan provinsi dihitung dengan menelusuri Provinsi <-BAGIAN_DARI- KabupatenKota -MEMILIKI_PROFIL-> ProfilLayanan.
+// Kategori dibaca dari HasilAnalisis (DIKLASIFIKASIKAN_SEBAGAI); murid mutu rendah dari Sekolah -BERADA_DI-> KabupatenKota.
+MATCH (prov:Provinsi)<-[:BAGIAN_DARI]-(:KabupatenKota)-[:MEMILIKI_PROFIL]->(pp:ProfilLayanan {jenjang: 'SMA', periodeData: $period})
+WITH prov, toFloat(sum(pp.jumlahMuridTotal)) / sum(pp.jumlahGuruTotal) AS acuan
+MATCH (prov)<-[:BAGIAN_DARI]-(w:KabupatenKota)-[:MEMILIKI_PROFIL]->(p:ProfilLayanan {jenjang: 'SMA', periodeData: $period})-[:DIKLASIFIKASIKAN_SEBAGAI]->(h:HasilAnalisis)
+MATCH (s:SekolahSMA)-[:BERADA_DI]->(w)
+WITH w, p, h, acuan, toFloat(p.jumlahMuridTotal) / p.jumlahGuruTotal AS rasio,
+     sum(CASE WHEN s.bintang IN [1,2] OR s.akreditasi IN ['C','Belum Terakreditasi','Tidak Terakreditasi'] THEN s.murid ELSE 0 END) AS murid_mutu_rendah
+RETURN w.nama AS nama_wilayah, p.jumlahMuridTotal AS jumlah_murid_total, p.jumlahGuruTotal AS jumlah_guru_total,
+       rasio AS murid_per_guru, acuan AS acuan_provinsi, rasio - acuan AS selisih,
+       h.kategori AS kategori_penalaran, murid_mutu_rendah
+ORDER BY selisih DESC LIMIT 10;
 
-// 04. Murid per guru SMK tertinggi: jalankan kueri 03 dengan $level = 'SMK'.
+// 04. Rasio murid SMK : SMA per wilayah dibanding rasio provinsi.
+// Murid dijumlahkan dari node Sekolah lewat Sekolah -BERJENJANG-> Jenjang dan Sekolah -BERADA_DI-> KabupatenKota -BAGIAN_DARI-> Provinsi.
+// Tidak memakai parameter.
+MATCH (prov:Provinsi)<-[:BAGIAN_DARI]-(w:KabupatenKota)<-[:BERADA_DI]-(s:Sekolah)-[:BERJENJANG]->(j:Jenjang)
+WITH prov, w,
+     sum(CASE j.kode WHEN 'SMK' THEN s.murid ELSE 0 END) AS murid_smk,
+     sum(CASE j.kode WHEN 'SMA' THEN s.murid ELSE 0 END) AS murid_sma,
+     avg(CASE WHEN j.kode = 'SMK' THEN s.bintang END) AS rata_bintang_smk
+WITH prov, collect({w: w, smk: murid_smk, sma: murid_sma, bintang: rata_bintang_smk}) AS rows,
+     toFloat(sum(murid_smk)) / sum(murid_sma) AS rasioProv
+UNWIND rows AS r
+WITH r, rasioProv, toFloat(r.smk) / r.sma AS rasio
+RETURN r.w.nama AS nama_wilayah, r.sma AS murid_sma, r.smk AS murid_smk, rasio AS rasio_smk_per_sma,
+       rasioProv AS rasio_provinsi, abs(rasio - rasioProv) AS selisih_mutlak,
+       CASE WHEN rasio > rasioProv THEN 'SMK dominan' ELSE 'SMA dominan' END AS arah,
+       r.bintang AS rata_bintang_smk
+ORDER BY selisih_mutlak DESC LIMIT 10;
 
 // 05. Penalaran kapasitas SMA: kedua rasio dibandingkan dengan rasio agregat provinsi tertimbang.
 MATCH (p:ProfilLayanan)-[:UNTUK_JENJANG]->(:Jenjang {kode: $level})

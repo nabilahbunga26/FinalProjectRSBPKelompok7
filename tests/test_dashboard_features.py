@@ -44,9 +44,9 @@ class DashboardAnalysisTests(unittest.TestCase):
         self.assertEqual(mode, "csv")
         self.assertEqual(len(profiles), 76)
         self.assertEqual(profiles["periode_data"].nunique(), 1)
-        for level, expected_total, query_id, classification_id in (
-            ("SMA", 34878, 3, 5),
-            ("SMK", 50622, 4, 5),
+        for level, expected_total, classification_id in (
+            ("SMA", 34878, 5),
+            ("SMK", 50622, 5),
         ):
             level_profiles = profiles[profiles["jenjang"] == level]
             teacher_total = int(
@@ -54,10 +54,6 @@ class DashboardAnalysisTests(unittest.TestCase):
                 + level_profiles["jumlah_guru_swasta"].sum()
             )
             self.assertEqual(teacher_total, expected_total)
-            results, detail = query_results(profiles, level, query_id)
-            self.assertFalse(detail.get("unavailable", False))
-            self.assertEqual(len(results), 38)
-            self.assertTrue(results["murid_per_guru"].gt(0).all())
             classifications, classification_detail = query_results(
                 profiles, level, classification_id
             )
@@ -144,6 +140,41 @@ class DashboardDownloadTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TeacherLoadAndSmkSmaQueryTests(unittest.TestCase):
+    def test_query_3_ranks_teacher_load_against_province_benchmark(self):
+        profiles, _ = load_profiles()
+        results, detail = query_results(profiles, "SMA", 3)
+        self.assertFalse(detail.get("unavailable", False))
+        self.assertEqual(len(results), 10)
+        self.assertTrue(results["murid_per_guru"].gt(0).all())
+        self.assertEqual(results["acuan_provinsi"].nunique(), 1)
+        self.assertTrue((results["selisih"].diff().dropna() <= 0).all())  # urut menurun
+        self.assertTrue(results["kategori_penalaran"].isin({
+            "Prioritas tinjauan", "Perlu ditinjau", "Pemantauan",
+        }).all())
+        self.assertTrue(results["murid_mutu_rendah"].ge(0).all())
+
+    def test_query_4_compares_smk_sma_ratio_with_province(self):
+        import data_service
+        rows = [  # (wilayah, jenjang, bintang, murid)
+            ("A", "SMA", 3, 200), ("A", "SMK", 2, 100),
+            ("B", "SMA", 3, 100), ("B", "SMK", 4, 300),
+        ]
+        fake = [{"npsn": str(i), "nama_wilayah": w, "jenjang": j, "bintang": b, "murid": m}
+                for i, (w, j, b, m) in enumerate(rows)]
+        with patch.object(data_service, "school_rows", lambda: fake):
+            result, _ = data_service.query_results(pd.DataFrame(), "SMK", 4)
+        got = result.set_index("nama_wilayah")
+        # rasio provinsi = (100 + 300) / (200 + 100)
+        self.assertAlmostEqual(got.loc["A", "rasio_provinsi"], 400 / 300)
+        self.assertAlmostEqual(got.loc["A", "rasio_smk_per_sma"], 0.5)
+        self.assertAlmostEqual(got.loc["B", "rasio_smk_per_sma"], 3.0)
+        self.assertEqual(got.loc["A", "arah"], "SMA dominan")
+        self.assertEqual(got.loc["B", "arah"], "SMK dominan")
+        self.assertEqual(list(got.index), ["B", "A"])  # selisih mutlak terbesar dulu
+        self.assertAlmostEqual(got.loc["B", "rata_bintang_smk"], 4.0)
 
 
 class SchoolQualityQueryTest(unittest.TestCase):

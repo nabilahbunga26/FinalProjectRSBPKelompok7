@@ -360,7 +360,72 @@ def school_quality_by_region() -> tuple[pd.DataFrame, dict[str, Any]]:
     }
 
 
+def teacher_load_with_context(frame: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any]]:
+    """Fallback Pandas untuk kueri 03; logika sama dengan Cypher di query_service.QUERY_CODE[3]."""
+    title = "Murid per guru SMA tertinggi dibanding acuan provinsi"
+    insight = ("Rasio murid per guru SMA dibandingkan dengan acuan provinsi tertimbang, lalu dilengkapi kategori penalaran "
+               "dan jumlah murid di sekolah mutu rendah. Wilayah dengan selisih besar, kategori Prioritas tinjauan, dan banyak murid "
+               "di sekolah mutu rendah adalah kandidat utama tinjauan guru. Ini indikator agregat beban layanan, bukan ukuran kinerja guru.")
+    selected, benchmarks = classify_profiles(frame, "SMA")
+    if not selected["jumlah_guru_total"].gt(0).any():
+        return pd.DataFrame(), {
+            "title": title,
+            "insight": "Data jumlah guru tidak tersedia pada GeoPortal bawaan. Gunakan CSV yang memuat jumlah guru dari Data Induk PTK Kemendikdasmen.",
+            "benchmarks": benchmarks, "unavailable": True,
+        }
+    valid = selected[selected["jumlah_guru_total"] > 0].copy()
+    acuan = benchmarks["murid_per_guru"]
+    low_students = pd.Series(dtype=float)
+    schools = pd.DataFrame(school_rows())
+    if not schools.empty:
+        sma = schools[schools["jenjang"] == "SMA"].copy()
+        low = sma["bintang"].isin([1, 2]) | sma["akreditasi"].isin(LOW_ACCREDITATION)
+        sma["murid_mutu_rendah"] = sma["murid"].where(low, 0)
+        low_students = sma.groupby("kode_wilayah")["murid_mutu_rendah"].sum()
+    valid["murid_mutu_rendah"] = valid["kode_wilayah"].map(low_students).fillna(0).astype(int)
+    valid["acuan_provinsi"] = acuan
+    valid["selisih"] = valid["murid_per_guru"] - acuan
+    valid["kategori_penalaran"] = valid["kategori"]
+    valid = valid.sort_values("selisih", ascending=False).head(10)
+    columns = ["nama_wilayah", "jumlah_murid_total", "jumlah_guru_total", "murid_per_guru", "acuan_provinsi",
+               "selisih", "kategori_penalaran", "murid_mutu_rendah"]
+    return pd.DataFrame(valid[columns].to_dict(orient="records")), {"title": title, "insight": insight, "benchmarks": benchmarks}
+
+
+def smk_sma_ratio_vs_province() -> tuple[pd.DataFrame, dict[str, Any]]:
+    """Fallback Pandas untuk kueri 04; logika sama dengan Cypher di query_service.QUERY_CODE[4]."""
+    title = "Rasio murid SMK : SMA per kabupaten/kota dibanding provinsi"
+    schools = pd.DataFrame(school_rows())
+    if schools.empty:
+        return pd.DataFrame(), {"title": title, "insight": "Data sekolah GeoPortal tidak tersedia.", "benchmarks": {}, "unavailable": True}
+    schools["bintang"] = pd.to_numeric(schools["bintang"], errors="coerce")
+    sma = schools[schools["jenjang"] == "SMA"].groupby("nama_wilayah")["murid"].sum()
+    smk = schools[schools["jenjang"] == "SMK"].groupby("nama_wilayah")["murid"].sum()
+    bintang_smk = schools[schools["jenjang"] == "SMK"].groupby("nama_wilayah")["bintang"].mean()
+    regions = pd.DataFrame({"murid_sma": sma, "murid_smk": smk, "rata_bintang_smk": bintang_smk})
+    regions[["murid_sma", "murid_smk"]] = regions[["murid_sma", "murid_smk"]].fillna(0).astype(int)
+    regions = regions[regions["murid_sma"] > 0].reset_index().rename(columns={"index": "nama_wilayah"})
+    province_ratio = regions["murid_smk"].sum() / regions["murid_sma"].sum()
+    regions["rasio_smk_per_sma"] = regions["murid_smk"] / regions["murid_sma"]
+    regions["rasio_provinsi"] = province_ratio
+    regions["selisih_mutlak"] = (regions["rasio_smk_per_sma"] - province_ratio).abs()
+    regions["arah"] = regions["rasio_smk_per_sma"].apply(lambda value: "SMK dominan" if value > province_ratio else "SMA dominan")
+    regions = regions.sort_values("selisih_mutlak", ascending=False).head(10)
+    columns = ["nama_wilayah", "murid_sma", "murid_smk", "rasio_smk_per_sma", "rasio_provinsi",
+               "selisih_mutlak", "arah", "rata_bintang_smk"]
+    return pd.DataFrame(regions[columns].fillna(0).to_dict(orient="records")), {
+        "title": title,
+        "insight": "Murid SMA dan SMK dijumlahkan dari node Sekolah per kabupaten/kota, lalu rasio SMK : SMA dibandingkan dengan rasio provinsi. "
+                   "Selisih mutlak terbesar menandai komposisi jenjang yang paling berbeda dari provinsi. Ini bahan peninjauan, bukan rekomendasi menambah atau mengurangi SMK.",
+        "benchmarks": {"rasio_provinsi": float(province_ratio)},
+    }
+
+
 def query_results(frame: pd.DataFrame, level: str, query_id: int) -> tuple[pd.DataFrame, dict[str, Any]]:
+    if query_id == 3:
+        return teacher_load_with_context(frame)
+    if query_id == 4:
+        return smk_sma_ratio_vs_province()
     if query_id == 6:
         return school_quality_by_region()
     selected, benchmarks = classify_profiles(frame, level)
@@ -410,19 +475,6 @@ def query_results(frame: pd.DataFrame, level: str, query_id: int) -> tuple[pd.Da
             "title": title, "insight": insight, "benchmarks": benchmarks,
             "population_year": POPULATION_YEAR,
         }
-    elif query_id in (3, 4):
-        metric = "murid_per_guru"
-        title = f"Wilayah dengan murid per guru {level} tertinggi"
-        insight = "Rasio ini adalah indikator agregat beban layanan, bukan ukuran mutu atau kinerja guru."
-        if not selected["jumlah_guru_total"].gt(0).any():
-            return pd.DataFrame(), {
-                "title": title,
-                "insight": "Data jumlah guru tidak tersedia pada GeoPortal bawaan. Gunakan CSV yang memuat jumlah guru dari Data Induk PTK Kemendikdasmen.",
-                "benchmarks": benchmarks,
-                "unavailable": True,
-            }
-        selected = selected.sort_values(metric, ascending=False)
-        columns = ["nama_wilayah", "jumlah_murid_total", "jumlah_guru_total", metric, "sumber", "url_sumber"]
     elif query_id == 5:
         title = f"Kandidat verifikasi {level} berdasarkan dua indikator"
         if not selected["jumlah_guru_total"].gt(0).any():
