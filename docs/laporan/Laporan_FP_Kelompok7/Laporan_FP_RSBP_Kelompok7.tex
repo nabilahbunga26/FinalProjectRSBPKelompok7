@@ -171,7 +171,7 @@ Node & $\geq$ 80 & 7.752\\
 Relasi antar-instance & $\geq$ 100 & 11.735\\
 \bottomrule\end{tabularx}\end{table}
 \lstinputlisting[caption={Cypher penghitung jumlah node dan relasi}]{cypher/hitung_graph.cypher}
-\gambar{neo4j-skema.png}{0.95}{Skema graph di Neo4j (\texttt{CALL db.schema.visualization()})}
+\gambar{neo4j-skema.png}{0.97}{Skema graph di Neo4j Browser (\texttt{CALL db.schema.visualization()}): 29 label node dan 13 jenis relasi}
 
 \subsection{Perubahan dari Rancangan Progres Awal}
 \begin{table}[H]\centering\small\caption{Perbedaan rancangan pada PPT progres awal (minggu 14) dengan implementasi akhir}
@@ -210,7 +210,7 @@ Setiap anggota menyusun dua kueri vital yang menjawab satu pertanyaan kebijakan 
 Data mentah hanya berisi jumlah murid dan sekolah per wilayah. Kueri ini menambahkan pembanding provinsi, sehingga terlihat seberapa jauh setiap wilayah berada di atas atau di bawah rata-rata.
 \lstinputlisting[basicstyle=\ttfamily\scriptsize,caption={Cypher Q1 (parameter \texttt{\$period} = '2025/2026')}]{cypher/q01_nabilah.cypher}
 \begin{enumerate}
-\item Kueri menelusuri \texttt{(:Wilayah)-[:MEMILIKI\_PROFIL]->(:ProfilLayanan)} untuk jenjang SMA dan \texttt{UNTUK\_PERIODE} ke periode 2025/2026.
+\item Kueri menelusuri \path{(:Wilayah)-[:MEMILIKI_PROFIL]->(:ProfilLayanan)} untuk jenjang SMA dan \texttt{UNTUK\_PERIODE} ke periode 2025/2026.
 \item \texttt{collect} dan \texttt{sum} menghitung rerata provinsi tertimbang: total murid SMA dibagi total sekolah SMA.
 \item \texttt{UNWIND} membuka kembali setiap wilayah, lalu menghitung rasio wilayah, selisih terhadap rerata, dan selisih dalam persen.
 \item Hasil diurutkan dari selisih terbesar.
@@ -234,15 +234,35 @@ Rata-rata provinsi adalah 32,0 murid SMA+SMK per 1.000 penduduk. Nilai terendah 
 
 % ---------------------------------------------------------------------
 \subsection{Jeihan Shawmy Prasetya (Klaster B)}
-\subsubsection{Q3: Murid per guru tertinggi}
-\textbf{Pertanyaan:} Wilayah mana yang satu gurunya menangani murid paling banyak?\\
-\textbf{Insight:} menemukan wilayah yang kekurangan guru.
-\todo{Kueri belum final. Cypher, penjelasan, dan screenshot hasil web ditambahkan setelah kueri selesai.}
+\subsubsection{Q3: Beban guru SMA dan konteks penalaran}
+\textbf{Pertanyaan:} Wilayah mana yang satu gurunya menangani murid SMA paling banyak, dan apakah wilayah itu juga berstatus Prioritas tinjauan serta banyak muridnya di sekolah mutu rendah?\\
+\textbf{Insight:} menemukan wilayah yang kekurangan guru, sekaligus melihat apakah masalahnya bertumpuk.
+
+Kueri ini menggabungkan tiga hal dalam satu traversal: rasio murid per guru dari profil layanan, kategori hasil penalaran, dan murid di sekolah mutu rendah dari node \texttt{Sekolah}.
+\lstinputlisting[basicstyle=\ttfamily\scriptsize,caption={Cypher Q3 (parameter \texttt{\$period} = '2025/2026')}]{cypher/q03_jeihan.cypher}
+\begin{enumerate}
+\item Acuan provinsi dihitung dari semua \texttt{ProfilLayanan} SMA yang terhubung ke \texttt{Provinsi} lewat \texttt{BAGIAN\_DARI}: total murid dibagi total guru.
+\item Setiap kabupaten/kota ditelusuri ke profil SMA-nya, lalu ke \texttt{HasilAnalisis} lewat \texttt{DIKLASIFIKASIKAN\_SEBAGAI}.
+\item Sekolah SMA di wilayah itu (\texttt{BERADA\_DI}) dijumlahkan muridnya bila mutunya rendah (Bintang 1--2 atau akreditasi C/belum).
+\item Hasil diurutkan dari selisih terbesar terhadap acuan, 10 wilayah teratas.
+\end{enumerate}
+Acuan provinsi adalah 15,8 murid per guru SMA. Kabupaten Situbondo paling berat dengan 20,5 murid per guru (selisih 4,6), disusul Kabupaten Nganjuk (18,8), Kabupaten Madiun, dan Kabupaten Tulungagung (masing-masing 18,7). Keempatnya juga berstatus Prioritas tinjauan. Situbondo sekaligus memiliki 1.204 murid di sekolah mutu rendah, sehingga kekurangan guru dan mutu sekolah bertumpuk di wilayah ini.
+\gambar{kueri-03.png}{0.95}{Hasil Q3 di web aplikasi (label ``Neo4j $\cdot$ Cypher'')}
 
 \subsubsection{Q4: Perbandingan murid SMK : SMA}
 \textbf{Pertanyaan:} Wilayah mana yang perbandingan murid SMK : SMA-nya paling berbeda dari rata-rata provinsi?\\
 \textbf{Insight:} melihat wilayah yang perlu penyesuaian jumlah SMK.
-\todo{Kueri belum final. Cypher, penjelasan, dan screenshot hasil web ditambahkan setelah kueri selesai.}
+
+Kueri ini menghitung komposisi jenjang langsung dari 3.683 node \texttt{Sekolah}, bukan dari profil agregat.
+\lstinputlisting[basicstyle=\ttfamily\scriptsize,caption={Cypher Q4}]{cypher/q04_jeihan.cypher}
+\begin{enumerate}
+\item Kueri menelusuri \path{(:Sekolah)-[:BERADA_DI]->(:KabupatenKota)-[:BAGIAN_DARI]->(:Provinsi)} dan \path{(:Sekolah)-[:BERJENJANG]->(:Jenjang)}, lalu menjumlahkan murid SMK dan SMA per wilayah serta rata-rata bintang SMK.
+\item Rasio provinsi = total murid SMK / total murid SMA se-provinsi.
+\item Setiap wilayah dibandingkan dengan rasio provinsi; selisih mutlak dan arahnya (\textit{SMK dominan} atau \textit{SMA dominan}) dicatat.
+\item Hasil diurutkan dari selisih mutlak terbesar, 10 wilayah teratas.
+\end{enumerate}
+Rasio provinsi adalah 1,45 murid SMK untuk setiap murid SMA. Kabupaten Pacitan paling berbeda dengan rasio 2,85 (SMK dominan), disusul Kota Blitar (2,41) dan Kabupaten Ngawi (2,18). Sebaliknya, Kabupaten Sumenep hanya 0,47 (SMA dominan), dengan rata-rata bintang SMK 2,3, lebih rendah dibanding Pacitan (3,0).
+\gambar{kueri-04.png}{0.95}{Hasil Q4 di web aplikasi (label ``Neo4j $\cdot$ Cypher'')}
 
 % ---------------------------------------------------------------------
 \subsection{Angela Vania Sugiyono (Klaster C)}
@@ -265,7 +285,7 @@ Untuk SMA tahun ajaran 2025/2026, acuan provinsi adalah 366,0 murid/sekolah dan 
 \textbf{Pertanyaan:} Wilayah mana yang paling banyak muridnya di sekolah mutu rendah (Bintang 1--2) atau akreditasi C/belum?\\
 \textbf{Insight:} wilayah yang perlu pembinaan mutu sekolah.
 
-Kueri menelusuri relasi \texttt{(:Sekolah)-[:BERADA\_DI]->(:KabupatenKota)} untuk 3.683 sekolah, menandai setiap sekolah sebagai mutu rendah jika rapor mutunya Bintang 1--2 (Waspada/Perlu Penguatan) atau akreditasinya C, Belum Terakreditasi, atau Tidak Terakreditasi, lalu mengagregasikan jumlah sekolah, murid terdampak, dan porsinya per wilayah.
+Kueri menelusuri relasi \path{(:Sekolah)-[:BERADA_DI]->(:KabupatenKota)} untuk 3.683 sekolah, menandai setiap sekolah sebagai mutu rendah jika rapor mutunya Bintang 1--2 (Waspada/Perlu Penguatan) atau akreditasinya C, Belum Terakreditasi, atau Tidak Terakreditasi, lalu mengagregasikan jumlah sekolah, murid terdampak, dan porsinya per wilayah.
 \lstinputlisting[caption={Cypher Q6 (tanpa parameter)}]{cypher/q06_angela.cypher}
 Hasilnya, Kota Surabaya memiliki murid terdampak terbanyak (21.398 murid; 19,0\%), sedangkan Kabupaten Sampang memiliki porsi tertinggi (36,4\% murid berada di sekolah mutu rendah). Wilayah dengan jumlah terdampak terbanyak tidak sama dengan wilayah yang porsinya paling besar, sehingga kedua ukuran perlu dibaca bersama.
 \gambar{kueri-06.png}{0.95}{Hasil Q6 di web aplikasi (label ``Neo4j $\cdot$ Cypher'')}
@@ -277,12 +297,31 @@ Hasilnya, Kota Surabaya memiliki murid terdampak terbanyak (21.398 murid; 19,0\%
 \subsubsection{Q7: Ketergantungan pada sekolah swasta dan mutunya}
 \textbf{Pertanyaan:} Wilayah mana yang paling bergantung pada sekolah swasta, dan bagaimana mutu sekolah swastanya?\\
 \textbf{Insight:} wilayah yang kekurangan sekolah negeri.
-\todo{Kueri belum final. Cypher, penjelasan, dan screenshot hasil web ditambahkan setelah kueri selesai.}
+
+Kueri ini menelusuri seluruh sekolah SMA dan SMK di setiap wilayah, lalu menghitung porsi swasta dan mutu sekolah swastanya sekaligus.
+\lstinputlisting[basicstyle=\ttfamily\scriptsize,caption={Cypher Q7 (SMA dan SMK digabung)}]{cypher/q07_callista.cypher}
+\begin{enumerate}
+\item Kueri menelusuri \path{(:Provinsi)<-[:BAGIAN_DARI]-(:KabupatenKota)<-[:BERADA_DI]-(:Sekolah)}.
+\item Setiap sekolah ditandai swasta atau tidak, dan bermutu rendah atau tidak (Bintang 1--2 atau akreditasi C/belum).
+\item Per wilayah dihitung porsi sekolah dan murid swasta, jumlah serta porsi sekolah swasta bermutu rendah, dan rata-rata bintang sekolah swasta.
+\item Hasil diurutkan dari porsi murid swasta terbesar.
+\end{enumerate}
+Kabupaten Sidoarjo paling bergantung pada swasta: 70,9\% muridnya bersekolah di swasta, dengan 28,3\% sekolah swastanya bermutu rendah. Kabupaten Sampang hampir sama bergantungnya (69,8\%), tetapi 61,3\% sekolah swastanya bermutu rendah (rata-rata bintang 2,5). Pamekasan menunjukkan pola serupa (67,8\%; 45,0\%). Jadi ketergantungan yang sama tingginya dapat berarti kondisi yang sangat berbeda, tergantung mutu sekolah swastanya. Porsi murid swasta terendah ada di Kabupaten Pacitan (13,2\%).
+\gambar{kueri-07.png}{0.95}{Hasil Q7 di web aplikasi (10 wilayah teratas dari 38; label ``Neo4j $\cdot$ Cypher'')}
 
 \subsubsection{Q8: Sekolah negeri terpadat di wilayah Prioritas tinjauan}
 \textbf{Pertanyaan:} Di wilayah Prioritas tinjauan, SMA/SMK negeri mana yang muridnya paling banyak?\\
 \textbf{Insight:} sekolah yang paling perlu tambahan kelas atau guru.
-\todo{Kueri belum final. Cypher, penjelasan, dan screenshot hasil web ditambahkan setelah kueri selesai.}
+
+Kueri ini memakai hasil penalaran sebagai filter: hanya wilayah dan jenjang yang diklasifikasikan Prioritas tinjauan yang ditelusuri sampai ke sekolahnya.
+\lstinputlisting[basicstyle=\ttfamily\scriptsize,caption={Cypher Q8 (parameter \texttt{\$period} = '2025/2026')}]{cypher/q08_callista.cypher}
+\begin{enumerate}
+\item Kueri menelusuri \path{(:KabupatenKota)-[:MEMILIKI_PROFIL]->(:ProfilLayanan)-[:DIKLASIFIKASIKAN_SEBAGAI]->(:PrioritasTinjauan)}.
+\item Dari wilayah tersebut, kueri mengambil sekolah negeri (\texttt{BERADA\_DI}) yang jenjangnya sama dengan profil prioritas (\texttt{BERJENJANG}).
+\item Sekolah diurutkan dari murid terbanyak, 20 sekolah teratas, beserta akreditasi, bintang, dan murid per sekolah wilayahnya.
+\end{enumerate}
+Seluruh 20 sekolah teratas adalah SMK negeri berakreditasi A. Yang terpadat adalah SMKN 1 Boyolangu di Kabupaten Tulungagung (2.583 murid), disusul SMKN 5 Surabaya (2.575) dan SMKN 4 Malang (2.559). Kota Surabaya menyumbang 6 dari 20 sekolah. Sekolah-sekolah ini berakreditasi baik tetapi menanggung beban murid sangat besar, sehingga lebih membutuhkan tambahan ruang kelas atau guru daripada pembinaan mutu.
+\gambar{kueri-08.png}{0.95}{Hasil Q8 di web aplikasi (10 sekolah teratas dari 20; label ``Neo4j $\cdot$ Cypher'')}
 
 % =====================================================================
 \section{Lampiran: Kode Sumber, Dump Graph, dan Cara Menjalankan}
