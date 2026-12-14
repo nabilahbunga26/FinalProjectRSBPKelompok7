@@ -101,8 +101,9 @@ EduGraph Jatim adalah aplikasi web berbasis Flask yang membaca data dari Neo4j m
 \item \textbf{Peta sekolah}: peta Leaflet dengan 3.683 titik SMA/SMK, cluster marker, filter, pencarian, dan popup atribut sekolah.
 \item \textbf{Kueri vital}: pertanyaan kebijakan (dua per anggota) yang dijalankan sebagai Cypher pada Neo4j.
 \item \textbf{Skema knowledge graph}: daftar label, relasi, dan jumlah node/relasi aktual.
-\item \textbf{Studio kebijakan dan policy brief}: simulasi dan ringkasan kebijakan.
-\item \todo{Tambahkan atau sesuaikan fitur dengan versi akhir web (Nabilah).}
+\item \textbf{Studio kebijakan} (\texttt{/studio}): simulator \textit{what-if} kapasitas wilayah, daftar kecamatan tanpa sekolah negeri, serta statistik ketimpangan dan sitasi dataset.
+\item \textbf{Policy brief} (\texttt{/laporan}): ringkasan satu kabupaten/kota berisi perbandingan indikator dengan acuan provinsi, estimasi kebutuhan minimum, ringkasan kueri vital, lima sekolah dengan murid terbanyak, dan kecamatan tanpa sekolah negeri.
+\item \textbf{Asisten AI}: widget chat di setiap halaman yang menjawab pertanyaan data (profil wilayah, rumus, kategori penalaran, hasil kueri vital) dari data aktif, dan memakai model bahasa (Gemini, Groq, atau Ollama) bila dikonfigurasi.
 \end{itemize}
 
 \subsection{Teknologi}
@@ -179,10 +180,10 @@ Relasi antar-instance & $\geq$ 100 & 11.735\\
 \textbf{Bagian} & \textbf{Rancangan awal} & \textbf{Implementasi dan alasan}\\\midrule
 Sumber jumlah sekolah, guru, murid & BPS (SumberBPS\_SMA / SumberBPS\_SMK) & Sekolah dan murid dari GeoPortal (Dapodik); guru negeri/swasta dari Data Induk PTK, karena tersedia per sekolah dan per status. Label: \texttt{SumberGeoPortal} / \texttt{SumberDataIndukPTK}\\
 Periode & \texttt{PeriodePendidikan $>$ TahunAjaran} (\texttt{tahunAjaran}, \texttt{semester}) & \texttt{PeriodePendidikan:}\allowbreak\texttt{PeriodeData} dengan properti \texttt{periode} = 2025/2026\\
-\todo{Relasi node Sekolah} & \texttt{BERLOKASI\_DI}, \texttt{BERJENJANG}, \texttt{TERAKREDITASI}$\rightarrow$Akreditasi, \texttt{MEMILIKI\_MUTU}$\rightarrow$KategoriMutu & \todo{Saat ini: \texttt{BERADA\_DI}, \texttt{BERJENJANG}, \texttt{MEMILIKI\_KOORDINAT}; akreditasi dan mutu disimpan sebagai properti. Putuskan apakah disamakan dengan rancangan.}\\
+Relasi node Sekolah & \texttt{BERLOKASI\_DI}, \texttt{BERJENJANG}, \texttt{TERAKREDITASI}$\rightarrow$Akreditasi, \texttt{MEMILIKI\_MUTU}$\rightarrow$KategoriMutu & \texttt{BERADA\_DI}, \texttt{BERJENJANG}, \texttt{MEMILIKI\_KOORDINAT}. Akreditasi, kategori mutu, dan bintang disimpan sebagai properti \texttt{Sekolah} karena setiap sekolah hanya memiliki satu nilai dan kueri (Q3, Q6, Q7) cukup menyaringnya langsung. Ketentuan jumlah relasi tetap terpenuhi (13 jenis).\\
 Koordinat & \texttt{KoordinatTerverifikasi} & \texttt{Koordinat} (titik GeoPortal, belum diverifikasi silang)\\
 Ukuran graph & $\pm$3.800 node, $\pm$4.000 relasi, 13 jenis relasi & 7.752 node, 11.735 relasi, 13 jenis relasi (node \texttt{Koordinat} menambah 3.683 node, \texttt{DataPenduduk} 38 node)\\
-Penalaran & Aturan IF--THEN; rencana tambahan algoritma graph GDS & Aturan IF--THEN diimplementasikan (\texttt{CLASSIFY\_CYPHER}). \todo{GDS: dikerjakan atau dihapus dari rencana}\\
+Penalaran & Aturan IF--THEN; rencana tambahan algoritma graph GDS & Aturan IF--THEN diimplementasikan (\texttt{CLASSIFY\_CYPHER}). Algoritma GDS tidak dipakai: aturan ini sudah memenuhi ketentuan minimal satu penalaran dan hasilnya mudah dijelaskan kepada perencana.\\
 \bottomrule\end{tabularx}\end{table}
 
 % =====================================================================
@@ -327,13 +328,21 @@ Seluruh 20 sekolah teratas adalah SMK negeri berakreditasi A. Yang terpadat adal
 \section{Lampiran: Kode Sumber, Dump Graph, dan Cara Menjalankan}
 \begin{itemize}
 \item Repositori GitHub (kode sumber dan README): \url{https://github.com/nabilahbunga26/FinalProjectRSBPKelompok7}
-\item Link Google Drive (kode sumber, dump/skrip graph Neo4j, README): \todo{isi link Drive}
+\item Link Google Drive (kode sumber, dump/skrip graph Neo4j, README): \url{https://drive.google.com/drive/folders/1PFwDaW6Jv2peT_MTcYUQqOxWmzC-JFLR?usp=sharing}
 \item Cara menjalankan aplikasi, deklarasi penggunaan AI, dan daftar sumber data tercantum di \texttt{README.md} pada kode sumber.
 \item Graph dapat dibangun ulang dengan \texttt{python} \path{scripts/build_profil_layanan.py} lalu perintah impor di README (76 profil dan 3.683 sekolah).
 \end{itemize}
 
 \section{Kesimpulan}
-\todo{Ringkas temuan utama setiap kueri dan manfaat knowledge graph untuk kebijakan pemerataan.}
+EduGraph Jatim menyatukan data sekolah dan murid (GeoPortal/Dapodik), guru (Data Induk PTK), dan penduduk (BPS) untuk 38 kabupaten/kota ke dalam satu \textit{knowledge graph} Neo4j berisi 7.752 node dan 11.735 relasi. Setiap angka terhubung ke sumber dan periodenya, sehingga hasil analisis dapat ditelusuri asalnya.
+
+Aturan penalaran membandingkan murid per sekolah dan murid per guru setiap wilayah dengan acuan provinsi tertimbang, lalu menyimpan kategori dan alasannya sebagai node \texttt{HasilAnalisis}. Pada jenjang SMA, 23 wilayah masuk kategori Prioritas tinjauan. Delapan kueri vital memperlihatkan bahwa masalah pemerataan tidak tunggal:
+\begin{itemize}
+\item \textbf{Kepadatan dan beban guru} terkonsentrasi di wilayah seperti Kabupaten Kediri (652,6 murid per SMA, 78\% di atas rerata) dan Kabupaten Situbondo (20,5 murid per guru SMA), sedangkan sekolah negeri terpadat di wilayah prioritas adalah SMK negeri berakreditasi A dengan murid hingga 2.583 orang per sekolah (Q1, Q3, Q5, Q8).
+\item \textbf{Daya tampung dan komposisi jenjang} rendah atau timpang di Madura dan sebagian kabupaten: Sumenep hanya 17,5 murid SMA+SMK per 1.000 penduduk dan rasio SMK:SMA-nya 0,47, jauh dari rasio provinsi 1,45 (Q2, Q4).
+\item \textbf{Mutu sekolah} menjadi masalah utama di wilayah lain: Kabupaten Sampang memiliki porsi murid di sekolah mutu rendah tertinggi (36,4\%) dan 61,3\% sekolah swastanya bermutu rendah, sedangkan Sidoarjo sama bergantungnya pada swasta tetapi dengan mutu yang jauh lebih baik (Q6, Q7).
+\end{itemize}
+Karena itu satu indikator saja tidak cukup untuk menentukan prioritas: wilayah yang padat belum tentu bermutu rendah, dan sebaliknya. \textit{Knowledge graph} memudahkan pembacaan bersama ini karena wilayah, profil layanan, sekolah, penduduk, dan hasil penalaran dapat ditelusuri dalam satu kueri. Hasil aplikasi tetap berupa daftar wilayah untuk ditinjau lebih lanjut, bukan keputusan resmi, karena acuan provinsi adalah pembanding analitis dan data berasal dari beberapa snapshot dengan tanggal berbeda.
 
 \begin{thebibliography}{99}
 \addcontentsline{toc}{section}{Daftar Pustaka}

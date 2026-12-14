@@ -42,7 +42,7 @@ Pembagian kueri vital per klaster (sesuai slide "Pertanyaan Kebijakan per Anggot
 
 Pembagian tugas di luar kueri masih usulan. Status setiap kueri dan pekerjaan yang tersisa ada di [docs/HANDOFF-kueri-vital.md](docs/HANDOFF-kueri-vital.md).
 
-**Untuk anggota tim:** tugas rinci dan file yang perlu diubah masing-masing ada di [bagian 8 handoff](docs/HANDOFF-kueri-vital.md#8-tugas-rinci-per-anggota). Perbedaan dengan PPT progres awal ada di [bagian 9](docs/HANDOFF-kueri-vital.md#9-perbedaan-ppt-progres-awal-dengan-implementasi-sekarang). Laporan LaTeX ada di `docs/laporan/Laporan_FP_Kelompok7/`.
+**Untuk anggota tim:** tugas rinci dan file yang perlu diubah masing-masing ada di [bagian 8 handoff](docs/HANDOFF-kueri-vital.md#8-tugas-rinci-per-anggota). Perbedaan dengan PPT progres awal ada di [bagian 9](docs/HANDOFF-kueri-vital.md#9-perbedaan-ppt-progres-awal-dengan-implementasi-sekarang). Laporan LaTeX ada di `docs/laporan/Laporan_FP_Kelompok7/`. Dump graph Neo4j dan berkas pengumpulan ada di [Google Drive kelompok](https://drive.google.com/drive/folders/1PFwDaW6Jv2peT_MTcYUQqOxWmzC-JFLR?usp=sharing).
 
 ## Status dataset
 
