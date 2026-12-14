@@ -103,10 +103,10 @@ Tips agar kueri "vital" menurut ketentuan dosen:
 - [x] Kueri Q1–Q8 tersedia di halaman Kueri Vital, chatbot, dan ringkasan Policy Brief
 - [x] Node `Sekolah` di Neo4j (bagian 2)
 - [x] Data penduduk untuk Q2 (bagian 3) tersedia di Neo4j
-- [ ] Screenshot setiap kueri dari web, dengan label "Neo4j · Cypher"
-- [ ] Dump graph Neo4j (dari Neo4j Desktop: Stop instance → menu ⋯ → Dump) diunggah ke Drive
+- [x] Screenshot setiap kueri dari web, dengan label "Neo4j · Cypher"
+- [x] Dump graph Neo4j (dari Neo4j Desktop: Stop instance → menu ⋯ → Dump) diunggah ke Drive
 - [ ] README: daftar pustaka (4+ paper kajian tren dari PPT) dan deklarasi AI masing-masing anggota
-- [ ] Laporan LaTeX → PDF (`docs/laporan/Laporan_FP_Kelompok7/`): isi semua tanda merah `\todo{}`, kueri dan screenshot setiap anggota, link Drive
+- [x] Laporan LaTeX → PDF (`docs/laporan/Laporan_FP_Kelompok7/`): isi semua tanda merah `\todo{}`, kueri dan screenshot setiap anggota, link Drive
 
 ---
 

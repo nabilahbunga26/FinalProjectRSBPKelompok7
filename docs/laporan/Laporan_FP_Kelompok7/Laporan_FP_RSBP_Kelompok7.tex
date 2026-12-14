@@ -24,6 +24,7 @@
 \newcommand{\gambar}[3]{\begin{figure}[H]\centering\IfFileExists{images/#1}{\fbox{\includegraphics[width=#2\linewidth,height=0.78\textheight,keepaspectratio]{#1}}}{\fbox{\parbox[c][4cm][c]{0.8\linewidth}{\centering\textcolor{red}{\textit{[Gambar belum ada: images/#1]}}}}}\caption{#3}\end{figure}}
 
 \begin{document}
+\renewcommand{\refname}{Daftar Pustaka}
 \begin{titlepage}\begin{center}\vspace*{1cm}
 {\LARGE\textbf{Laporan Final Project}}\\[.3cm]
 {\Large\textbf{Representasi Sistem Berbasis Pengetahuan (RSBP) 2026}}\\[1cm]
@@ -280,7 +281,7 @@ Data mentah hanya berisi jumlah sekolah, guru, dan murid per wilayah. Kueri ini 
 \item \texttt{CASE} menerapkan aturan kategori dan menuliskan alasan pemicunya.
 \end{enumerate}
 Untuk SMA tahun ajaran 2025/2026, acuan provinsi adalah 366,0 murid/sekolah dan 15,8 murid/guru.
-\gambar{kueri-05.png}{0.9}{Hasil Q5 di web aplikasi (label ``Neo4j $\cdot$ Cypher'')}
+\gambar{kueri-05.png}{0.9}{Hasil Q5 di web aplikasi, 10 wilayah teratas dari 38 (label ``Neo4j $\cdot$ Cypher'')}
 
 \subsubsection{Q6: Murid di sekolah mutu rendah}
 \textbf{Pertanyaan:} Wilayah mana yang paling banyak muridnya di sekolah mutu rendah (Bintang 1--2) atau akreditasi C/belum?\\
@@ -289,7 +290,7 @@ Untuk SMA tahun ajaran 2025/2026, acuan provinsi adalah 366,0 murid/sekolah dan 
 Kueri menelusuri relasi \path{(:Sekolah)-[:BERADA_DI]->(:KabupatenKota)} untuk 3.683 sekolah, menandai setiap sekolah sebagai mutu rendah jika rapor mutunya Bintang 1--2 (Waspada/Perlu Penguatan) atau akreditasinya C, Belum Terakreditasi, atau Tidak Terakreditasi, lalu mengagregasikan jumlah sekolah, murid terdampak, dan porsinya per wilayah.
 \lstinputlisting[caption={Cypher Q6 (tanpa parameter)}]{cypher/q06_angela.cypher}
 Hasilnya, Kota Surabaya memiliki murid terdampak terbanyak (21.398 murid; 19,0\%), sedangkan Kabupaten Sampang memiliki porsi tertinggi (36,4\% murid berada di sekolah mutu rendah). Wilayah dengan jumlah terdampak terbanyak tidak sama dengan wilayah yang porsinya paling besar, sehingga kedua ukuran perlu dibaca bersama.
-\gambar{kueri-06.png}{0.95}{Hasil Q6 di web aplikasi (label ``Neo4j $\cdot$ Cypher'')}
+\gambar{kueri-06.png}{0.95}{Hasil Q6 di web aplikasi, 10 wilayah teratas dari 38 (label ``Neo4j $\cdot$ Cypher'')}
 \gambar{neo4j-q06-tabel.png}{0.95}{Q6 dijalankan langsung di Neo4j (10 wilayah teratas; persentase dibulatkan untuk tampilan)}
 \gambar{neo4j-graph-q06-sampang.png}{0.75}{Graph 33 SekolahSMA bermutu rendah di Kabupaten Sampang (node tengah, kode 3527) melalui relasi \texttt{BERADA\_DI}; label node adalah akreditasi}
 
