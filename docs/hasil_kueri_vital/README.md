@@ -6,7 +6,7 @@
 **Sekolah:** snapshot GeoPortal Dapodik (3.683 titik)  
 **Penduduk:** BPS 2026
 
-Folder ini memuat ringkasan serta CSV berisi **seluruh baris hasil Neo4j**. Nama kolom CSV mengikuti alias hasil Cypher. Untuk memperbarui hasil, aktifkan `.venv` dari root proyek lalu jalankan `docs\hasil_kueri_vital\generate_results.py`.
+Folder ini memuat ringkasan serta CSV berisi **seluruh baris hasil Neo4j**. Nama kolom CSV mengikuti alias hasil Cypher. Pada 14 Desember 2026, Q1–Q8 dijalankan langsung di Neo4j Aura Studio melalui editor Query, menggunakan periode profil di atas. Hasil ditampilkan sebagai tabel dan diekspor ke CSV.
 
 | Kueri | Anggota | Pertanyaan | Baris | Hasil lengkap | Query Cypher |
 |---|---|---|---:|---|---|
@@ -74,6 +74,11 @@ Lima teratas: SMKN 1 Boyolangu, Kabupaten Tulungagung (**2.583 murid**); SMKN 5 
 - Q5 memakai jenjang **SMA**, nilai default halaman web. Klasifikasi adalah hasil aturan indikator, bukan rekomendasi kebijakan resmi.
 - Q6–Q8 menggunakan data sekolah GeoPortal. Snapshot murid/guru dan peta tidak diambil pada waktu yang sama; validasi sumber tetap diperlukan.
 
-## Memperbarui CSV
+## Menjalankan ulang di Neo4j
 
-Dari root proyek, jalankan `.\.venv\Scripts\python.exe docs\hasil_kueri_vital\generate_results.py`. Skrip akan sinkronkan profil aktif, menjalankan Q1–Q8 pada Neo4j, lalu menulis ulang CSV. Jika Neo4j tidak tersambung, skrip berhenti dan tidak membuat CSV seolah-olah hasil Neo4j.
+1. Buka Neo4j Aura Studio, pilih database yang berisi graph EduGraph.
+2. Buka **Query** dan jalankan file Cypher Q1–Q8 yang ditautkan pada tabel di atas, satu per satu.
+3. Untuk Q1, Q2, Q3, Q5, dan Q8, gunakan periode `Snapshot 6-7 Desember 2026`. Untuk Q2 gunakan tahun penduduk `2026`; untuk Q5 pilih jenjang `SMA`.
+4. Setelah setiap hasil selesai, gunakan **Download → Download CSV**, lalu simpan dengan nama file yang tercantum di tabel.
+
+Kueri Q1–Q8 hanya membaca graph dan menghasilkan tabel; tidak menambah atau mengubah node maupun relasi.
