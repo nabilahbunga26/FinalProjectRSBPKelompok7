@@ -118,6 +118,8 @@ COUNT_CYPHER = """
 RETURN COUNT { MATCH (n) } AS nodes, COUNT { MATCH ()-[r]->() } AS relationships
 """
 
+SCHOOL_IMPORT_BATCH_SIZE = 250
+
 IMPORT_POPULATION_CYPHER = """
 MERGE (province:Wilayah {kode: '35'})
 WITH province, $rows AS rows
@@ -137,6 +139,7 @@ class GraphService:
     def __init__(self) -> None:
         self.driver = None
         self.error = ""
+        self.database = os.getenv("NEO4J_DATABASE", "").strip()
         uri = os.getenv("NEO4J_URI", "").strip()
         username = os.getenv("NEO4J_USERNAME", "").strip()
         password = os.getenv("NEO4J_PASSWORD", "")
@@ -162,7 +165,7 @@ class GraphService:
         rows = profiles.to_dict(orient="records")
         population_rows = population.to_dict(orient="records") if population is not None else []
         try:
-            with self.driver.session() as session:
+            with self.driver.session(database=self.database or None) as session:
                 session.run("CREATE CONSTRAINT wilayah_kode IF NOT EXISTS FOR (n:Wilayah) REQUIRE n.kode IS UNIQUE")
                 session.run("CREATE CONSTRAINT profil_id IF NOT EXISTS FOR (n:ProfilLayanan) REQUIRE n.id IS UNIQUE")
                 session.run("CREATE CONSTRAINT indikator_id IF NOT EXISTS FOR (n:Indikator) REQUIRE n.id IS UNIQUE")
@@ -175,7 +178,9 @@ class GraphService:
                     session.run(IMPORT_POPULATION_CYPHER, rows=population_rows).consume()
                 session.run(CLASSIFY_CYPHER).consume()
                 schools = school_rows()
-                session.run(SCHOOL_IMPORT_CYPHER, rows=schools).consume()
+                for start in range(0, len(schools), SCHOOL_IMPORT_BATCH_SIZE):
+                    batch = schools[start:start + SCHOOL_IMPORT_BATCH_SIZE]
+                    session.run(SCHOOL_IMPORT_CYPHER, rows=batch).consume()
             return {"ok": True, "message": f"{len(rows)} profil, {len(schools)} sekolah, dan {len(population_rows)} data penduduk disinkronkan ke Neo4j."}
         except Exception as exc:
             return {"ok": False, "message": f"Impor Neo4j gagal: {exc.__class__.__name__}"}
@@ -184,7 +189,7 @@ class GraphService:
         if self.driver is None or query_id not in QUERY_CODE:
             return None
         try:
-            with self.driver.session() as session:
+            with self.driver.session(database=self.database or None) as session:
                 result = session.run(QUERY_CODE[query_id], level=level, period=period, population_year=population_year)
                 return [record.data() for record in result]
         except Exception as exc:
@@ -195,7 +200,7 @@ class GraphService:
         if self.driver is None:
             return None
         try:
-            with self.driver.session() as session:
+            with self.driver.session(database=self.database or None) as session:
                 record = session.run(COUNT_CYPHER).single()
                 return {"nodes": int(record["nodes"]), "relationships": int(record["relationships"])} if record else None
         except Exception:
