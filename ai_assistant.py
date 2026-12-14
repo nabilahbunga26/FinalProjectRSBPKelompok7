@@ -125,7 +125,7 @@ Platform ini menganalisis distribusi layanan SMA dan SMK di 38 kabupaten/kota Ja
 1. **Dashboard Analitik**: Metrik utama, ranking wilayah, perbandingan jenjang, insight otomatis
 2. **Peta Interaktif**: 3,683 titik sekolah dengan clustering, filter multi-dimensi, export CSV/GeoJSON
 3. **Rule-Based Reasoning**: Klasifikasi otomatis wilayah (Prioritas Tinjauan, Perlu Ditinjau, Pemantauan)
-4. **Query Vital**: 8 template query untuk analisis kebijakan
+4. **Kueri Vital**: 8 analisis semua anggota — (1) murid/sekolah vs rerata SMA, (2) murid SMA+SMK per 1.000 penduduk, (3) murid/guru gabungan, (4) rasio murid SMK:SMA vs provinsi, (5) Prioritas tinjauan dan pemicunya, (6) murid di sekolah mutu rendah, (7) ketergantungan swasta dan mutu terlapor, (8) sekolah negeri terpadat di wilayah prioritas
 5. **Filter & Search**: Live filtering tanpa reload, custom threshold, shareable URLs
 6. **Statistik Real-time**: Total murid, rata-rata murid/sekolah dari data terfilter
 7. **Export Data**: Download CSV/GeoJSON hasil filter
@@ -144,7 +144,7 @@ Platform ini menganalisis distribusi layanan SMA dan SMK di 38 kabupaten/kota Ja
 - **Dashboard**: Filter jenjang (SMA/SMK), status (Negeri/Swasta), wilayah (38 kabupaten/kota)
 - **Peta**: Klik titik sekolah untuk detail, pilih kabupaten untuk list sekolah, klik kartu untuk zoom
 - **Export**: Tombol "Export" di peta → pilih CSV atau GeoJSON
-- **Query**: Halaman "Kueri vital" → pilih 1 dari 8 query templates
+- **Kueri vital**: Halaman "Kueri Vital" → pilih satu dari delapan analisis dan baca tabel hasilnya
 - **Search**: Ketik nama sekolah atau lokasi untuk pencarian real-time
 
 ## TECH STACK
@@ -180,6 +180,9 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
         Returns:
             dict with 'response' and 'error' keys
         """
+        vital_id = self._detect_vital_query(user_message)
+        if vital_id is not None:
+            return {"response": self._answer_vital_query(user_message, vital_id), "error": None}
         if self.provider == "gemini":
             return self._chat_gemini(user_message, conversation_history)
         if self.provider == "groq":
@@ -358,7 +361,7 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
     def _load_live_data(self) -> Optional[dict]:
         """Lazily load EduGraph dataset summaries and classifications without failing."""
         try:
-            from data_service import classify_profiles, dashboard_analysis, load_profiles
+            from data_service import classify_profiles, dashboard_analysis, load_profiles, query_results
 
             profiles, dataset_mode = load_profiles()
             levels = {}
@@ -370,9 +373,96 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
                     "benchmarks": benchmarks,
                     "analysis": analysis,
                 }
-            return {"dataset_mode": dataset_mode, "levels": levels}
+            vital_queries = {}
+            for query_id in range(1, 9):
+                query_level = "SMK" if query_id == 4 else "SMA"
+                result, detail = query_results(profiles, query_level, query_id)
+                vital_queries[query_id] = {"rows": result.to_dict(orient="records"), "detail": detail}
+            return {"dataset_mode": dataset_mode, "levels": levels, "vital_queries": vital_queries}
         except Exception:
             return None
+
+    @staticmethod
+    def _detect_vital_query(text: str) -> Optional[int]:
+        """Recognize a vital-query number or its defining question."""
+        lowered = text.casefold()
+        explicit = re.search(r"\b(?:q|kueri|query)\s*0?([1-8])\b", lowered)
+        if explicit:
+            return int(explicit.group(1))
+        if any(word in lowered for word in ("kueri vital", "semua kueri vital", "daftar kueri")):
+            return 0
+        if "swasta" in lowered and any(word in lowered for word in ("mutu", "bergantung", "ketergantungan", "porsi")):
+            return 7
+        if any(word in lowered for word in ("sekolah negeri", "sekolah milik pemerintah")) and any(word in lowered for word in ("prioritas", "murid terbanyak", "terpadat")):
+            return 8
+        if any(word in lowered for word in ("mutu rendah", "bintang 1", "akreditasi c", "pembinaan mutu")):
+            return 6
+        if "prioritas" in lowered and any(word in lowered for word in ("pemicu", "indikator", "masuk kategori", "penalaran")):
+            return 5
+        if any(word in lowered for word in ("per 1.000", "per 1000", "penduduk", "kepadatan murid")):
+            return 2
+        if "smk" in lowered and "sma" in lowered and any(word in lowered for word in ("rasio", "perbandingan", "berbeda")):
+            return 4
+        if "guru" in lowered and any(word in lowered for word in ("paling banyak", "tertinggi", "rasio", "satu guru")):
+            return 3
+        if "sekolah" in lowered and "murid" in lowered and any(word in lowered for word in ("rerata", "rata-rata", "dibanding", "per sekolah")):
+            return 1
+        return None
+
+    def _answer_vital_query(self, user_message: str, query_id: int) -> str:
+        """Answer vital-query prompts from the same live dataset as the website."""
+        names = {
+            1: "Murid per sekolah dibanding rerata provinsi",
+            2: "Murid SMA+SMK per 1.000 penduduk",
+            3: "Murid per guru tertinggi (SMA+SMK)",
+            4: "Rasio murid SMK:SMA dibanding provinsi",
+            5: "Wilayah Prioritas tinjauan dan indikator pemicunya",
+            6: "Murid di sekolah mutu rendah",
+            7: "Ketergantungan pada sekolah swasta dan mutu terlapornya",
+            8: "Sekolah negeri terpadat di wilayah Prioritas tinjauan",
+        }
+        if query_id == 0:
+            return (
+                "Di website, halaman **Kueri Vital (/kueri)** memuat delapan pertanyaan dari semua anggota kelompok:\n\n"
+                "1. Murid per sekolah dibanding rerata provinsi (Nabilah).\n"
+                "2. Murid SMA+SMK per 1.000 penduduk (Nabilah).\n"
+                "3. Wilayah dengan murid per guru tertinggi (SMA+SMK) (Jeihan).\n"
+                "4. Rasio murid SMK:SMA yang paling berbeda dari provinsi (Jeihan).\n"
+                "5. Wilayah Prioritas tinjauan dan indikator pemicunya (Angela).\n"
+                "6. Murid di sekolah bermutu rendah (Angela).\n"
+                "7. Ketergantungan pada sekolah swasta beserta mutu terlapornya (Callista).\n"
+                "8. Sekolah negeri terpadat di wilayah prioritas (Callista).\n\n"
+                "Pilih pertanyaan di menu kiri untuk melihat tabel hasil."
+            )
+        live = self._load_live_data()
+        if not live or query_id not in live.get("vital_queries", {}):
+            return "Data kueri vital belum bisa dimuat sekarang. Coba buka halaman **Kueri Vital (/kueri)** untuk melihat hasilnya."
+        query = live["vital_queries"][query_id]
+        rows = query["rows"]
+        region_names = [row.get("nama_wilayah", "") for row in rows]
+        matched = self._find_mentioned_regions(user_message.casefold(), region_names)
+        if matched:
+            matched_set = set(matched)
+            rows = [row for row in rows if row.get("nama_wilayah") in matched_set]
+        if not rows:
+            return f"Untuk **{names[query_id]}**, belum ada baris hasil pada data aktif. Rincian tersedia di **Kueri Vital (/kueri?id={query_id})**."
+        descriptions = {
+            1: lambda r: f"{r['nama_wilayah']}: **{self._format_ratio(r.get('murid_per_sekolah'))} murid/sekolah**, selisih {self._format_ratio(r.get('selisih_dari_rerata'))} dari rerata provinsi.",
+            2: lambda r: f"{r['nama_wilayah']}: **{self._format_ratio(r.get('murid_per_1000_penduduk'))} murid per 1.000 penduduk** (BPS {r.get('tahun_penduduk', 2026)}).",
+            3: lambda r: f"{r['nama_wilayah']}: **{self._format_ratio(r.get('murid_per_guru'))} murid/guru**, {self._format_int(r.get('jumlah_murid_sma_smk', 0))} murid dan {self._format_int(r.get('jumlah_guru_sma_smk', 0))} guru.",
+            4: lambda r: f"{r['nama_wilayah']}: rasio SMK:SMA **{self._format_ratio(r.get('rasio_smk_sma'))}**, rasio provinsi {self._format_ratio(r.get('rasio_provinsi_smk_sma'))}; selisih {self._format_ratio(r.get('selisih_dari_provinsi'))}.",
+            5: lambda r: f"{r['nama_wilayah']}: **{r.get('kategori', '—')}** — {r.get('alasan', 'indikator tidak tersedia')}.",
+            6: lambda r: f"{r['nama_wilayah']}: **{self._format_int(r.get('murid_mutu_rendah', 0))} murid** terdampak ({self._format_ratio(r.get('porsi_murid_mutu_rendah_pct'))}%).",
+            7: lambda r: f"{r['nama_wilayah']}: porsi sekolah swasta **{self._format_ratio(r.get('porsi_sekolah_swasta_pct'))}%**, porsi sekolah swasta bermutu rendah {self._format_ratio(r.get('porsi_swasta_mutu_rendah_pct'))}%.",
+            8: lambda r: f"{r['nama_wilayah']} ({r.get('jenjang', '—')}): **{r.get('nama_sekolah', '—')}** — {self._format_int(r.get('jumlah_murid', 0))} murid; wilayah berstatus {r.get('kategori', 'Prioritas tinjauan')}.",
+        }
+        take = rows[:5] if not matched else rows
+        lines = [f"Hasil **{names[query_id]}** dari data aktif:", ""]
+        lines.extend(f"{index}. {descriptions[query_id](row)}" for index, row in enumerate(take, start=1))
+        if not matched and len(rows) > len(take):
+            lines.append(f"\nMenampilkan 5 dari {len(rows)} baris. Lihat tabel lengkap di **/kueri?id={query_id}**.")
+        lines.extend(["", self.DISCLAIMER])
+        return "\n".join(lines)
 
     @staticmethod
     def _find_mentioned_regions(text_lower: str, region_names: list[str]) -> list[str]:
@@ -613,7 +703,7 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
             return {
                 "response": (
                     "Kalau mau analisis cepat tanpa filter manual satu-satu, coba buka halaman **Kueri Vital (/kueri)** deh. "
-                    "Di situ sudah ada **8 template kueri** siap pakai buat cek peringkat murid per sekolah, murid per guru, klasifikasi dua indikator, sampai komposisi negeri-swasta SMA maupun SMK.\n\n"
+                    "Di situ ada delapan analisis: murid per sekolah vs rerata, murid per 1.000 penduduk, murid per guru, rasio SMK:SMA, prioritas tinjauan, mutu rendah, ketergantungan sekolah swasta, dan sekolah negeri terpadat di wilayah prioritas. Hasilnya ditampilkan sebagai tabel.\n\n"
                     "Sementara di halaman **Skema (/skema)**, kamu bisa lihat susunan node dan relasi Knowledge Graph-nya. "
                     "Kalaupun Neo4j lagi nggak tersambung, sistemnya otomatis jalan pakai agregasi Pandas lokal jadi hasilnya tetap keluar lengkap.\n\n"
                     f"{self.DISCLAIMER}\n\n"
@@ -637,7 +727,7 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
                     "Halo, dengan saya EduGraph Assistant! Biar langsung kebayang, ini ringkasan cara pakai platform EduGraph Jatim:\n"
                     "- **Dashboard (/dashboard)**: Paling pas buat lihat ringkasan angka, grafik perbandingan antar wilayah, klasifikasi wilayah, dan unduh rekap CSV.\n"
                     "- **Peta Interaktif (/peta)**: Buat lihat lokasi 3.683 sekolah, cari nama sekolah/kecamatan, lalu export ke CSV atau GeoJSON.\n"
-                    "- **Kueri Vital (/kueri)**: Tinggal pilih salah satu dari 8 template kueri analisis siap pakai.\n"
+                    "- **Kueri Vital (/kueri)**: Pilih satu dari delapan analisis hasil kerja semua anggota kelompok; hasil dapat dibaca langsung dalam tabel.\n"
                     "- **Skema (/skema)**: Buat cek struktur Knowledge Graph beserta sumber datanya dari GeoPortal Dapodik dan Data Induk PTK Kemendikdasmen."
                     f"{summary_note}\n\n{self.DISCLAIMER}\n\n"
                     "Kamu lagi pengen eksplor bagian yang mana dulu nih?"

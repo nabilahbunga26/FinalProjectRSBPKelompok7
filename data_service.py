@@ -421,11 +421,82 @@ def smk_sma_ratio_vs_province() -> tuple[pd.DataFrame, dict[str, Any]]:
     }
 
 
+def private_school_reliance() -> tuple[pd.DataFrame, dict[str, Any]]:
+    """Fallback for Q7: reliance on private schools and their reported quality."""
+    title = "Ketergantungan wilayah pada sekolah swasta dan mutu terlapor"
+    schools = pd.DataFrame(school_rows())
+    if schools.empty:
+        return pd.DataFrame(), {"title": title, "insight": "Data sekolah GeoPortal tidak tersedia.", "benchmarks": {}, "unavailable": True}
+    schools["is_private"] = schools["status"].astype(str).str.casefold().eq("swasta")
+    schools["mutu_rendah"] = schools["bintang"].isin([1, 2]) | schools["akreditasi"].isin(LOW_ACCREDITATION)
+    schools["mutu_terlapor"] = schools["bintang"].notna() | schools["akreditasi"].isin(["A", "B", *LOW_ACCREDITATION])
+    schools["murid_swasta"] = schools["murid"].where(schools["is_private"], 0)
+    schools["sekolah_swasta"] = schools["is_private"].astype(int)
+    schools["sekolah_swasta_mutu_rendah"] = (schools["is_private"] & schools["mutu_rendah"]).astype(int)
+    schools["sekolah_swasta_dengan_mutu"] = (schools["is_private"] & schools["mutu_terlapor"]).astype(int)
+    grouped = schools.groupby("nama_wilayah").agg(
+        jumlah_sekolah=("npsn", "count"),
+        jumlah_sekolah_swasta=("sekolah_swasta", "sum"),
+        jumlah_murid=("murid", "sum"),
+        jumlah_murid_swasta=("murid_swasta", "sum"),
+        sekolah_swasta_mutu_rendah=("sekolah_swasta_mutu_rendah", "sum"),
+        sekolah_swasta_dengan_mutu=("sekolah_swasta_dengan_mutu", "sum"),
+    ).reset_index()
+    grouped["porsi_sekolah_swasta_pct"] = 100 * grouped["jumlah_sekolah_swasta"] / grouped["jumlah_sekolah"].replace(0, 1)
+    grouped["porsi_murid_swasta_pct"] = 100 * grouped["jumlah_murid_swasta"] / grouped["jumlah_murid"].replace(0, 1)
+    grouped["porsi_swasta_mutu_rendah_pct"] = 100 * grouped["sekolah_swasta_mutu_rendah"] / grouped["sekolah_swasta_dengan_mutu"].replace(0, 1)
+    grouped = grouped.sort_values(["porsi_sekolah_swasta_pct", "porsi_murid_swasta_pct"], ascending=False)
+    columns = ["nama_wilayah", "jumlah_sekolah", "jumlah_sekolah_swasta", "porsi_sekolah_swasta_pct",
+               "jumlah_murid", "jumlah_murid_swasta", "porsi_murid_swasta_pct",
+               "sekolah_swasta_mutu_rendah", "sekolah_swasta_dengan_mutu", "porsi_swasta_mutu_rendah_pct"]
+    return grouped[columns].reset_index(drop=True), {
+        "title": title,
+        "insight": "Ketergantungan ditunjukkan oleh porsi sekolah swasta. Persentase mutu rendah dihitung hanya dari sekolah swasta yang memiliki catatan bintang atau akreditasi; mutu rendah berarti Bintang 1–2 atau akreditasi C/belum/tidak terakreditasi.",
+        "benchmarks": {},
+    }
+
+
+def public_schools_in_priority_regions(frame: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any]]:
+    """Fallback for Q8: most populated public schools in priority-review regions."""
+    title = "Sekolah negeri dengan murid terbanyak di wilayah Prioritas tinjauan"
+    schools = pd.DataFrame(school_rows())
+    if schools.empty:
+        return pd.DataFrame(), {"title": title, "insight": "Data sekolah GeoPortal tidak tersedia.", "benchmarks": {}, "unavailable": True}
+    priority_rows = []
+    for level in ("SMA", "SMK"):
+        classified, _ = classify_profiles(frame, level)
+        selected = classified[classified["kategori"] == "Prioritas tinjauan"]
+        priority_rows.extend(
+            {"nama_wilayah": row.nama_wilayah, "jenjang": level, "kategori": row.kategori}
+            for row in selected.itertuples()
+        )
+    priorities = pd.DataFrame(priority_rows)
+    if priorities.empty:
+        return pd.DataFrame(columns=["nama_wilayah", "jenjang", "nama_sekolah", "npsn", "jumlah_murid", "kategori", "akreditasi", "mutu_sekolah"]), {
+            "title": title, "insight": "Belum ada wilayah yang masuk kategori Prioritas tinjauan pada periode data aktif.", "benchmarks": {},
+        }
+    public = schools[schools["status"].astype(str).str.casefold().eq("negeri")].merge(
+        priorities, on=["nama_wilayah", "jenjang"], how="inner"
+    )
+    public = public.rename(columns={"nama": "nama_sekolah", "murid": "jumlah_murid", "mutu": "mutu_sekolah"})
+    public = public.sort_values(["jumlah_murid", "nama_wilayah"], ascending=[False, True]).head(20)
+    columns = ["nama_wilayah", "jenjang", "nama_sekolah", "npsn", "jumlah_murid", "kategori", "akreditasi", "mutu_sekolah"]
+    return public[columns].reset_index(drop=True), {
+        "title": title,
+        "insight": "Daftar sekolah negeri berisi wilayah yang klasifikasinya Prioritas tinjauan pada jenjang yang sama; jumlah murid membantu menentukan lokasi verifikasi lanjutan.",
+        "benchmarks": {},
+    }
+
+
 def query_results(frame: pd.DataFrame, level: str, query_id: int) -> tuple[pd.DataFrame, dict[str, Any]]:
     if query_id == 3:
         return teacher_load_with_context(frame)
     if query_id == 4:
         return smk_sma_ratio_vs_province()
+    if query_id == 7:
+        return private_school_reliance()
+    if query_id == 8:
+        return public_schools_in_priority_regions(frame)
     if query_id == 6:
         return school_quality_by_region()
     selected, benchmarks = classify_profiles(frame, level)

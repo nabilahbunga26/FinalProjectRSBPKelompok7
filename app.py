@@ -77,9 +77,37 @@ QUERY_SPECS = [
     (4, "B", "Rasio murid SMK : SMA vs provinsi", "Wilayah mana yang perbandingan murid SMK : SMA-nya paling berbeda dari rata-rata provinsi?", "murid SMK / murid SMA per wilayah (dari node Sekolah lewat BERJENJANG); pembanding = total SMK / total SMA provinsi", "SMA dan SMK dihitung sekaligus; 10 wilayah dengan selisih mutlak terbesar."),
     (5, "C", "Penalaran kapasitas SMA", "Wilayah mana yang melampaui pembanding provinsi untuk kedua rasio SMA?", "murid/sekolah > acuan dan murid/guru > acuan", "Aturan: dua indikator di atas rerata tertimbang provinsi menjadi Prioritas tinjauan; satu indikator menjadi Perlu ditinjau."),
     (6, "C", "Murid di sekolah mutu rendah", "Wilayah mana yang paling banyak muridnya di sekolah mutu rendah (Bintang 1–2) atau akreditasi C/belum?", "Traversal Sekolah -[:BERADA_DI]-> KabupatenKota; mutu rendah = Bintang 1–2 atau akreditasi C/belum/tidak terakreditasi", "SMA+SMK digabung; urutkan jumlah murid di sekolah mutu rendah menurun."),
-    (7, "D", "Komposisi negeri-swasta SMA", "Bagaimana komposisi sekolah dan murid negeri-swasta pada tiap wilayah SMA?", "jumlah sekolah/murid negeri atau swasta / total SMA", "Bandingkan porsi penyedia layanan dan murid, dengan sumber per profil."),
-    (8, "D", "Komposisi negeri-swasta SMK", "Bagaimana komposisi sekolah dan murid negeri-swasta pada tiap wilayah SMK?", "jumlah sekolah/murid negeri atau swasta / total SMK", "Bandingkan porsi penyedia layanan dan murid, dengan sumber per profil."),
+    (7, "D", "Ketergantungan pada sekolah swasta", "Wilayah mana yang paling bergantung pada sekolah swasta, dan bagaimana mutu sekolah swastanya?", "Porsi sekolah/murid swasta serta porsi sekolah swasta bermutu rendah dari sekolah yang memiliki data mutu", "SMA+SMK; mutu rendah = Bintang 1–2 atau akreditasi C/belum/tidak terakreditasi."),
+    (8, "D", "Sekolah negeri terpadat di wilayah prioritas", "Di wilayah Prioritas tinjauan, SMA/SMK negeri mana yang muridnya paling banyak?", "Memilih sekolah negeri dalam wilayah berstatus Prioritas tinjauan pada jenjang yang sama", "20 sekolah negeri dengan jumlah murid tertinggi."),
 ]
+
+QUERY_COLUMN_LABELS = {
+    "nama_wilayah": "Kabupaten/kota", "jumlah_murid_total": "Jumlah murid",
+    "jumlah_sekolah_total": "Jumlah sekolah", "murid_per_sekolah": "Murid per sekolah",
+    "rerata_provinsi_murid_per_sekolah": "Rerata provinsi",
+    "selisih_dari_rerata": "Selisih dari rerata", "selisih_persen": "Selisih (%)",
+    "jumlah_guru_total": "Jumlah guru", "murid_per_guru": "Murid per guru",
+    "acuan_provinsi": "Acuan provinsi", "selisih": "Selisih dari acuan",
+    "kategori_penalaran": "Kategori tinjauan", "murid_mutu_rendah": "Murid di sekolah mutu rendah",
+    "murid_sma": "Murid SMA", "murid_smk": "Murid SMK",
+    "rasio_smk_per_sma": "Rasio murid SMK:SMA", "rasio_provinsi": "Rasio provinsi",
+    "selisih_mutlak": "Selisih mutlak", "arah": "Komposisi dominan",
+    "rata_bintang_smk": "Rata-rata rapor mutu SMK",
+    "nama_sekolah": "Nama sekolah", "jumlah_murid": "Jumlah murid", "npsn": "NPSN",
+    "jenjang": "Jenjang", "kategori": "Kategori tinjauan", "akreditasi": "Akreditasi",
+    "mutu_sekolah": "Rapor mutu", "jumlah_sekolah": "Jumlah sekolah",
+    "jumlah_sekolah_swasta": "Sekolah swasta", "porsi_sekolah_swasta_pct": "Porsi sekolah swasta (%)",
+    "jumlah_murid_swasta": "Murid di sekolah swasta", "porsi_murid_swasta_pct": "Porsi murid swasta (%)",
+    "sekolah_swasta_mutu_rendah": "Sekolah swasta mutu rendah",
+    "sekolah_swasta_dengan_mutu": "Sekolah swasta dengan data mutu",
+    "porsi_swasta_mutu_rendah_pct": "Porsi swasta mutu rendah (%)",
+    "jumlah_sekolah_negeri": "Sekolah negeri", "jumlah_murid_negeri": "Murid negeri",
+    "jumlah_murid_sma": "Murid SMA", "jumlah_murid_smk": "Murid SMK",
+    "jumlah_murid_sma_smk": "Murid SMA+SMK", "jumlah_penduduk": "Jumlah penduduk",
+    "murid_per_1000_penduduk": "Murid per 1.000 penduduk", "tahun_penduduk": "Tahun penduduk",
+    "sumber": "Sumber data", "url_sumber": "Rujukan", "sumber_penduduk": "Sumber penduduk",
+    "url_sumber_penduduk": "Rujukan penduduk",
+}
 
 
 def active_data():
@@ -331,6 +359,10 @@ def queries():
         query_id = 1
     spec = QUERY_SPECS[query_id - 1]
     level = "SMA" if query_id in (1, 3, 5, 7) else "SMK"
+    if query_id == 5:
+        requested_level = request.args.get("jenjang", "SMA").upper()
+        if requested_level in ("SMA", "SMK"):
+            level = requested_level
     result_frame, detail = query_results(profiles, level, query_id)
     period = str(profiles["periode_data"].iloc[0]) if not profiles.empty else ""
     graph_rows = None
@@ -343,6 +375,7 @@ def queries():
     return render_template(
         "queries.html", page="queries", specs=QUERY_SPECS, selected=spec,
         rows=rows, detail=detail, execution_source=execution_source,
+        column_labels=QUERY_COLUMN_LABELS, selected_level=level,
         dataset_mode=dataset_mode, graph=graph,
         teacher_source_url=PTK_SOURCE_URL,
     )
@@ -499,6 +532,15 @@ def policy_brief():
             **needs,
         }
 
+    vital_region = {}
+    for query_id in (2, 3, 4, 6, 7, 8):
+        query_frame, _ = query_results(profiles, "SMA", query_id)
+        if not query_frame.empty and "nama_wilayah" in query_frame.columns:
+            selected_rows = query_frame[query_frame["nama_wilayah"] == region]
+            vital_region[query_id] = selected_rows.iloc[0].to_dict() if not selected_rows.empty else None
+        else:
+            vital_region[query_id] = None
+
     geo_region = geoportal_region_name(region)
     region_features = (
         filter_map_features("SMA", "Semua", geo_region)["features"]
@@ -531,6 +573,7 @@ def policy_brief():
         region=region,
         region_options=region_options,
         brief_levels=brief_levels,
+        vital_region=vital_region,
         top_schools=top_schools,
         region_gaps=region_gaps,
         period=period,

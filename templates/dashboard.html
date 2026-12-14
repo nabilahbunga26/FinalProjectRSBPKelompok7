@@ -41,7 +41,7 @@
 
 <div id="section-chart" class="content-grid">
   <section class="panel chart-panel">
-    <div class="panel-heading"><div><div class="eyebrow">PERBANDINGAN WILAYAH</div><h2>{{ metric_label }} tertinggi</h2></div><a class="text-action" href="{{ url_for('queries', id=1 if metric == 'murid_per_sekolah' and level == 'SMA' else 2 if metric == 'murid_per_sekolah' else 3 if level == 'SMA' else 4) }}">Buka kueri <i class="bi bi-arrow-up-right"></i></a></div>
+    <div class="panel-heading"><div><div class="eyebrow">PERBANDINGAN WILAYAH</div><h2>{{ metric_label }} tertinggi</h2></div>{% if metric == 'murid_per_guru' or level == 'SMA' %}<a class="text-action" href="{{ url_for('queries', id=3 if metric == 'murid_per_guru' else 1) }}">Buka kueri vital terkait <i class="bi bi-arrow-up-right"></i></a>{% endif %}</div>
     <div class="chart-wrap"><canvas id="rankingChart" aria-label="Grafik perbandingan rasio antarwilayah"></canvas></div>
     <div class="chart-legend"><span><i class="legend-dot"></i>Rasio {{ metric_label|lower }}</span><span><i class="legend-line"></i>{{ 'Rata-rata GeoPortal' if dataset_mode == 'geoportal' else 'Pembanding provinsi' }} {{ summary.benchmarks[metric]|decimal }}</span></div>
   </section>
@@ -53,7 +53,7 @@
       {% set priority_rows = analyzed[analyzed['kategori'] == 'Prioritas tinjauan'].sort_values('murid_per_sekolah', ascending=False).head(4) %}
       {% for row in priority_rows.iterrows() %}{% set item = row[1] %}<div class="priority-row"><span class="priority-rank">0{{ loop.index }}</span><div class="priority-name">{{ item['nama_wilayah'] }}<small>{{ item['alasan'] }}</small></div><strong>{{ item['murid_per_sekolah']|decimal }}<small> murid/sekolah</small></strong></div>{% else %}<div class="empty-state">Belum ada wilayah dengan dua indikator di atas pembanding.</div>{% endfor %}
     </div>
-    <a class="panel-bottom-link" href="{{ url_for('queries', id=5 if level == 'SMA' else 6) }}">Lihat hasil penalaran <i class="bi bi-arrow-right"></i></a>
+    <a class="panel-bottom-link" href="{{ url_for('queries', id=5, jenjang=level) }}">Lihat hasil penalaran <i class="bi bi-arrow-right"></i></a>
   </section>
   {% else %}
   <section class="panel priority-panel composition-panel">
@@ -61,7 +61,7 @@
     <div class="composition-block"><div class="composition-heading"><span>Lokasi sekolah</span><strong>{{ composition_summary.public_school_pct|decimal }}% negeri</strong></div><div class="composition-bar"><span class="composition-public" style="width: {{ composition_summary.public_school_pct }}%"></span><span class="composition-private" style="width: {{ composition_summary.private_school_pct }}%"></span></div><div class="composition-detail"><span>{{ composition_summary.public_schools|number }} negeri</span><span>{{ composition_summary.private_schools|number }} swasta</span></div></div>
     <div class="composition-block"><div class="composition-heading"><span>Murid tercatat</span><strong>{{ composition_summary.public_pupil_pct|decimal }}% negeri</strong></div><div class="composition-bar"><span class="composition-public" style="width: {{ composition_summary.public_pupil_pct }}%"></span><span class="composition-private" style="width: {{ composition_summary.private_pupil_pct }}%"></span></div><div class="composition-detail"><span>{{ composition_summary.public_pupils|number }} negeri</span><span>{{ composition_summary.private_pupils|number }} swasta</span></div></div>
     <div class="data-limit-note"><i class="bi bi-info-circle"></i><span>{% if dataset_mode == 'geoportal' %}Jumlah guru tidak tersedia di GeoPortal bawaan. Aktifkan CSV yang memuat jumlah guru dari Data Induk PTK Kemendikdasmen untuk menghitung rasio murid/guru.{% else %}Data jumlah guru belum tersedia dalam CSV aktif; rasio murid/guru dan klasifikasi dua indikator belum dapat dihitung.{% endif %}</span></div>
-    <a class="panel-bottom-link" href="{{ url_for('queries', id=7 if level == 'SMA' else 8) }}">Lihat komposisi per wilayah <i class="bi bi-arrow-right"></i></a>
+    <a class="panel-bottom-link" href="{{ url_for('queries', id=7) }}">Lihat ketergantungan swasta <i class="bi bi-arrow-right"></i></a>
   </section>
   {% endif %}
 </div>
