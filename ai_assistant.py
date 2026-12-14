@@ -460,6 +460,53 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
             return "jumlah_murid_total", "jumlah murid"
         return None
 
+    @staticmethod
+    def _is_school_ranking_request(text: str) -> bool:
+        lowered = text.casefold()
+        has_level = bool(re.search(r"\b(sma|smk)\b", lowered))
+        asks_ranking = any(term in lowered for term in ("top", "teratas", "tertinggi", "terbanyak", "paling banyak", "jumlah murid terbanyak"))
+        asks_school_result = any(term in lowered for term in ("sebutkan", "sekolah", "nama", "top")) or ("sma" in lowered and "smk" in lowered)
+        return has_level and asks_ranking and asks_school_result
+
+    def _format_school_ranking_response(
+        self, message: str, regions: list[str], levels: list[str], limit: int = 1
+    ) -> str:
+        """List actual school records for a school-level ranking request."""
+        from data_service import school_rows
+
+        schools = school_rows()
+        status_filter = "Negeri" if re.search(r"\bnegeri\b", message, re.IGNORECASE) else (
+            "Swasta" if re.search(r"\bswasta\b", message, re.IGNORECASE) else None
+        )
+        requested_regions = set(regions)
+        lines = ["Berikut sekolah dengan jumlah murid terbanyak pada data GeoPortal:", ""]
+        found = False
+        for level in levels:
+            candidates = [
+                row for row in schools
+                if row.get("jenjang") == level
+                and (not requested_regions or row.get("nama_wilayah") in requested_regions)
+                and (status_filter is None or row.get("status", "").casefold() == status_filter.casefold())
+            ]
+            candidates.sort(key=lambda row: int(row.get("murid") or 0), reverse=True)
+            if not candidates:
+                continue
+            found = True
+            scope = f" · {candidates[0]['nama_wilayah']}" if requested_regions else " · Jawa Timur"
+            lines.append(f"**{level}{scope}**:")
+            for index, row in enumerate(candidates[:limit], start=1):
+                lines.append(
+                    f"{index}. **{row.get('nama', 'Nama sekolah tidak tersedia')}** — "
+                    f"{self._format_int(row.get('murid') or 0)} murid; {row.get('status', 'status tidak tersedia')}; "
+                    f"NPSN {row.get('npsn', '—')}."
+                )
+            lines.append("")
+        if not found:
+            area = ", ".join(regions) if regions else "wilayah yang dipilih"
+            return f"Saya tidak menemukan data sekolah yang cocok untuk **{area}** pada jenjang/status tersebut di snapshot GeoPortal."
+        lines.extend(["Sumber: snapshot sekolah GeoPortal yang juga dipakai pada peta.", self.DISCLAIMER])
+        return "\n".join(lines)
+
     def _resolve_followup_message(self, message: str, history: Optional[list], region_names: list[str]) -> str:
         """Carry a clear metric/topic into short follow-ups such as 'kalau di Sidoarjo?'"""
         if not history or len(message.split()) > 8:
@@ -867,6 +914,13 @@ Jika user bertanya di luar konteks platform, tanggapi dengan ramah dan arahkan k
         if live_data:
             region_names = live_data["levels"]["SMA"]["analysis"]["regions"]
             matched_regions = self._find_mentioned_regions(text, region_names)
+            if self._is_school_ranking_request(text):
+                count_match = re.search(r"\b(?:top|teratas|sebutkan|tampilkan)\s*(\d{1,2})\b", text)
+                limit = min(int(count_match.group(1)), 10) if count_match else 1
+                return {
+                    "response": self._format_school_ranking_response(user_message, matched_regions, levels, limit),
+                    "error": None,
+                }
             if matched_regions:
                 metric = self._detect_region_metric(text)
                 comparison_words = ("paling", "tertinggi", "terendah", "peringkat", "ranking", "dibanding", "acuan", "provinsi", "beda", "berbeda")
