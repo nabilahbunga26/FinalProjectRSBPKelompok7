@@ -68,7 +68,7 @@ python app.py
 
 Tanpa `data/profil_layanan.csv`, aplikasi memakai agregasi GeoPortal yang tidak memuat jumlah guru, sehingga kueri murid/guru dan penalaran menampilkan "Data belum cukup".
 
-Buka `http://127.0.0.1:5000`. Untuk deployment gunakan `gunicorn app:app` pada platform Linux seperti Render.
+Buka `http://127.0.0.1:5000`. Untuk deploy gratis di Render, gunakan Blueprint `render.yaml`; konfigurasi itu membangun profil CSV saat deploy dan menjalankan Flask lewat Gunicorn. Isi `NEO4J_URI`, `NEO4J_USERNAME`, dan `NEO4J_PASSWORD` sebagai Environment Variables di Render agar aplikasi terhubung ke Neo4j Aura. Jangan commit kredensial. Layanan Render gratis dapat tidur setelah tidak aktif, jadi kunjungan pertama setelah jeda bisa sedikit lebih lama.
 
 ## Neo4j
 

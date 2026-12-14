@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: edugraph-jatim
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && python scripts/build_profil_layanan.py
+    startCommand: gunicorn app:app
+    envVars:
+      - key: FLASK_SECRET_KEY
+        generateValue: true
+      - key: NEO4J_URI
+        sync: false
+      - key: NEO4J_USERNAME
+        sync: false
+      - key: NEO4J_PASSWORD
+        sync: false
