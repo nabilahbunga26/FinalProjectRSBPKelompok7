@@ -301,9 +301,9 @@ Hasilnya, Kota Surabaya memiliki murid terdampak terbanyak (21.398 murid; 19,0\%
 \gambar{neo4j-graph-q06-sampang.png}{0.75}{Graph 33 SekolahSMA bermutu rendah di Kabupaten Sampang (node tengah, kode 3527) melalui relasi \texttt{BERADA\_DI}; label node adalah akreditasi}
 
 \subsubsection{Demo RSBP bersama Dosen}
-Saat demo, Q5 dan Q6 dijalankan langsung di Neo4j Browser dan di halaman \texttt{/kueri} aplikasi. Selain itu, tiga kueri berikut dipakai untuk menjelaskan dan mengubah kueri secara langsung.
+Saat demo, Q5 dan Q6 dijalankan langsung di Neo4j Browser dan di halaman \texttt{/kueri} aplikasi. Selain itu, kueri berikut dipakai untuk menunjukkan hasil penalaran yang tersimpan di graph.
 
-\textbf{1. Membaca hasil penalaran yang tersimpan.} Wilayah tidak terhubung langsung ke kategori. Jalurnya melewati profil layanan: \path{(:KabupatenKota)-[:MEMILIKI_PROFIL]->(:ProfilLayanan)-[:DIKLASIFIKASIKAN_SEBAGAI]->(:PrioritasTinjauan)}. Nilai acuan disimpan aturan penalaran sebagai properti node \texttt{HasilAnalisis}.
+Wilayah tidak terhubung langsung ke kategori. Jalurnya melewati profil layanan: \path{(:KabupatenKota)-[:MEMILIKI_PROFIL]->(:ProfilLayanan)-[:DIKLASIFIKASIKAN_SEBAGAI]->(:PrioritasTinjauan)}. Nilai acuan disimpan aturan penalaran sebagai properti node \texttt{HasilAnalisis}.
 \begin{lstlisting}[basicstyle=\ttfamily\scriptsize,caption={Wilayah ke PrioritasTinjauan beserta nilai acuan}]
 MATCH (w:KabupatenKota)-[:MEMILIKI_PROFIL]->(p:ProfilLayanan)
       -[:DIKLASIFIKASIKAN_SEBAGAI]->(h:PrioritasTinjauan)
@@ -315,27 +315,6 @@ RETURN w.nama AS wilayah, j.kode AS jenjang,
 ORDER BY murid_per_sekolah DESC
 \end{lstlisting}
 Hasilnya 43 profil berstatus Prioritas tinjauan (SMA dan SMK). Nilai acuan murid per sekolah adalah 366,0 untuk SMA dan 369,2 untuk SMK. Nilai SMA sama dengan acuan yang dihitung Q5, sehingga hasil aturan yang tersimpan cocok dengan perhitungan kueri.
-
-\textbf{2. Menambah node dan relasi berproperti.} Dua node \texttt{Dominasi} (SMA Dom dan SMK Dom) dibuat, lalu setiap wilayah dihubungkan ke jenjang yang muridnya lebih banyak. Selisih murid disimpan sebagai properti relasi \texttt{DIDOMINASI}.
-\begin{lstlisting}[basicstyle=\ttfamily\scriptsize,caption={Relasi wilayah ke jenjang dominan dengan properti selisih}]
-MERGE (:Dominasi {nama: 'SMA Dom', jenjang: 'SMA'})
-MERGE (:Dominasi {nama: 'SMK Dom', jenjang: 'SMK'});
-
-MATCH (w:KabupatenKota)-[:MEMILIKI_PROFIL]->(pa:ProfilLayanan)
-      -[:UNTUK_JENJANG]->(:Jenjang {kode: 'SMA'}),
-      (pa)-[:UNTUK_PERIODE]->(:PeriodeData {periode: $period})
-MATCH (w)-[:MEMILIKI_PROFIL]->(pk:ProfilLayanan)
-      -[:UNTUK_JENJANG]->(:Jenjang {kode: 'SMK'}),
-      (pk)-[:UNTUK_PERIODE]->(:PeriodeData {periode: $period})
-WITH w, pa.jumlahMuridTotal AS sma, pk.jumlahMuridTotal AS smk
-WITH w, sma, smk, CASE WHEN sma >= smk THEN 'SMA' ELSE 'SMK' END AS dom
-MATCH (d:Dominasi {jenjang: dom})
-MERGE (w)-[r:DIDOMINASI]->(d)
-SET r.selisih = abs(sma - smk), r.muridSMA = sma, r.muridSMK = smk
-\end{lstlisting}
-Hasilnya 33 wilayah terhubung ke SMK Dom dan 5 wilayah ke SMA Dom. Selisih terbesar ada di Kabupaten Malang (SMA 28.540, SMK 55.674, selisih 27.134). \texttt{MERGE} membuat kueri aman dijalankan ulang tanpa duplikat. Setelah demo, node dihapus lagi dengan \texttt{MATCH (d:Dominasi) DETACH DELETE d}.
-
-\textbf{3. Fungsi \texttt{toFloat} dan \texttt{UNWIND} di Q5.} Pembagian dua bilangan bulat di Cypher membuang angka desimal: \texttt{17619/27} menghasilkan 652, sedangkan \texttt{toFloat(17619)/27} menghasilkan 652,56. Karena itu Q5 memakai \texttt{toFloat} agar rasio tidak terpotong. \texttt{UNWIND} membuka kembali daftar profil hasil \texttt{collect}, sehingga setiap wilayah dapat dibandingkan dengan total provinsi yang sudah dihitung pada langkah sebelumnya.
 
 % ---------------------------------------------------------------------
 \subsection{Callista Fidelya Roba Gultom (Klaster D)}
