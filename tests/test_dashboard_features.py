@@ -276,6 +276,12 @@ class PrivateDependencyAndPriorityPublicSchoolQueryTests(unittest.TestCase):
         self.assertTrue((q8["kategori_penalaran"] == "Prioritas tinjauan").all())
 
         client = web_app.app.test_client()
-        for qid in (7, 8):
+        for qid in (7, 8, 9):
             response = client.get(f"/kueri?id={qid}")
             self.assertEqual(response.status_code, 200)
+
+        q9, d9 = query_results(profiles, "SMK", 9)
+        self.assertFalse(d9.get("unavailable", False))
+        self.assertEqual(len(q9), 20)
+        self.assertTrue((q9["relasi"] == "SEKOLAH_TERPADAT_DI").all())
+        self.assertEqual(list(q9["npsn"]), list(q8["npsn"]))

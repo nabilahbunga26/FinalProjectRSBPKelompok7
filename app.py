@@ -79,6 +79,7 @@ QUERY_SPECS = [
     (6, "C", "Murid di sekolah mutu rendah", "Wilayah mana yang paling banyak muridnya di sekolah mutu rendah (Bintang 1–2) atau akreditasi C/belum?", "Traversal Sekolah -[:BERADA_DI]-> KabupatenKota; mutu rendah = Bintang 1–2 atau akreditasi C/belum/tidak terakreditasi", "SMA+SMK digabung; urutkan jumlah murid di sekolah mutu rendah menurun."),
     (7, "D", "Ketergantungan swasta dan mutunya", "Wilayah mana yang paling bergantung pada sekolah swasta, dan bagaimana mutu sekolah swastanya?", "Traversal Provinsi <-[:BAGIAN_DARI]- KabupatenKota <-[:BERADA_DI]- Sekolah; porsi murid/sekolah swasta, jumlah & porsi swasta mutu rendah (Bintang 1–2 atau akreditasi C/belum/tidak), serta rata-rata bintang swasta", "SMA+SMK digabung; urutkan porsi murid swasta menurun."),
     (8, "D", "Sekolah negeri terpadat di wilayah prioritas", "Di wilayah Prioritas tinjauan, SMA/SMK negeri mana yang muridnya paling banyak?", "Traversal KabupatenKota -[:MEMILIKI_PROFIL]-> ProfilLayanan -[:DIKLASIFIKASIKAN_SEBAGAI]-> PrioritasTinjauan dan Sekolah {status:'Negeri'} -[:BERADA_DI]-> KabupatenKota sesuai jenjang profil", "Sekolah negeri pada wilayah & jenjang berstatus Prioritas tinjauan; 20 sekolah dengan murid terbanyak."),
+    (9, "D", "Relasi sekolah terpadat ke wilayah prioritas", "Bagaimana memetakan hubungan langsung 20 sekolah negeri terpadat ke wilayah Prioritas tinjauan dengan properti jumlah murid pada relasinya?", "MERGE (s:Sekolah)-[r:SEKOLAH_TERPADAT_DI {jumlahMurid: s.murid}]->(w:KabupatenKota) dari 20 sekolah negeri terpadat di wilayah & jenjang Prioritas tinjauan", "Kueri tambahan Klaster D (demo dosen); membentuk relasi langsung SEKOLAH_TERPADAT_DI berproperti jumlahMurid antara Sekolah dan KabupatenKota."),
 ]
 
 QUERY_COLUMN_LABELS = {
@@ -106,6 +107,7 @@ QUERY_COLUMN_LABELS = {
     "murid_per_1000_penduduk": "Murid per 1.000 penduduk", "tahun_penduduk": "Tahun penduduk",
     "sumber": "Sumber data", "url_sumber": "Rujukan", "sumber_penduduk": "Sumber penduduk",
     "url_sumber_penduduk": "Rujukan penduduk", "murid_per_sekolah_wilayah": "Murid per sekolah wilayah",
+    "relasi": "Relasi",
 }
 
 
@@ -354,7 +356,7 @@ def download_dashboard_csv():
 def queries():
     profiles, dataset_mode = active_data()
     query_id = request.args.get("id", default=1, type=int)
-    if query_id not in range(1, 9):
+    if query_id not in range(1, len(QUERY_SPECS) + 1):
         query_id = 1
     spec = QUERY_SPECS[query_id - 1]
     level = "SMA" if query_id in (1, 3, 5, 7) else "SMK"

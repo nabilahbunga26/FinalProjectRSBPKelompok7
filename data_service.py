@@ -531,6 +531,31 @@ def crowded_public_schools_in_priority_regions(frame: pd.DataFrame) -> tuple[pd.
     }
 
 
+def crowded_public_school_relations_in_priority_regions(frame: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any]]:
+    """Fallback Pandas untuk kueri 09; logika sama dengan Cypher di query_service.QUERY_CODE[9]."""
+    title = "Pemetaan relasi langsung sekolah negeri terpadat ke wilayah Prioritas tinjauan (SMA/SMK)"
+    df, detail = crowded_public_schools_in_priority_regions(frame)
+    if detail.get("unavailable"):
+        return df, detail | {"title": title}
+    columns = [
+        "nama_wilayah", "jenjang", "npsn", "nama_sekolah", "relasi", "murid",
+        "akreditasi", "bintang", "murid_per_sekolah_wilayah", "kategori_penalaran",
+    ]
+    if df.empty:
+        return pd.DataFrame(columns=columns), {
+            "title": title,
+            "insight": detail["insight"],
+            "benchmarks": {},
+        }
+    enriched = df.copy()
+    enriched["relasi"] = "SEKOLAH_TERPADAT_DI"
+    return enriched[columns], {
+        "title": title,
+        "insight": "Membentuk relasi langsung SEKOLAH_TERPADAT_DI berproperti jumlahMurid dari 20 sekolah negeri terpadat ke KabupatenKota pada wilayah dan jenjang berstatus Prioritas tinjauan agar mudah ditelusuri langsung dalam bentuk tabel maupun graf.",
+        "benchmarks": {},
+    }
+
+
 def query_results(frame: pd.DataFrame, level: str, query_id: int) -> tuple[pd.DataFrame, dict[str, Any]]:
     if query_id == 3:
         return teacher_load_with_context(frame)
@@ -542,6 +567,8 @@ def query_results(frame: pd.DataFrame, level: str, query_id: int) -> tuple[pd.Da
         return private_dependency_with_quality()
     if query_id == 8:
         return crowded_public_schools_in_priority_regions(frame)
+    if query_id == 9:
+        return crowded_public_school_relations_in_priority_regions(frame)
     selected, benchmarks = classify_profiles(frame, level)
     if query_id == 1:
         metric = "murid_per_sekolah"

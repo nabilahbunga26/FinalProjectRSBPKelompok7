@@ -376,7 +376,18 @@ Seluruh 20 sekolah teratas adalah SMK negeri berakreditasi A. Yang terpadat adal
 \gambar{kueri-08.png}{0.95}{Hasil Q8 di web aplikasi (10 sekolah teratas dari 20; label ``Neo4j $\cdot$ Cypher'')}
 
 \subsubsection{Demo RSBP bersama Dosen}
-% diisi Callista setelah demo
+Saat demo, Q7 dan Q8 dijalankan langsung di Neo4j Browser dan di halaman \texttt{/kueri} aplikasi. Selain itu, dosen mengajukan masukan lanjutan: pada Q8, bagaimana menghubungkan sekolah negeri terpadat secara langsung ke node wilayah prioritasnya (\texttt{KabupatenKota}) dengan menyimpan jumlah murid sebagai properti pada relasinya?
+
+Pada Q8, daftar 20 sekolah negeri terpadat hanya ditampilkan sebagai tabel tanpa membentuk relasi baru di graph. Kueri berikut menyimpan hasil tersebut ke dalam graph sebagai relasi langsung \texttt{SEKOLAH\_TERPADAT\_DI} dari \texttt{Sekolah} ke \texttt{KabupatenKota} dengan properti \texttt{jumlahMurid} dan \texttt{jenjang}, sekaligus mengembalikan hasil tabelnya.
+\lstinputlisting[basicstyle=\ttfamily\scriptsize,caption={Cypher relasi langsung sekolah negeri terpadat ke wilayah Prioritas tinjauan}]{cypher/q09_callista.cypher}
+\begin{enumerate}
+\item Kueri menelusuri wilayah dan jenjang berstatus \texttt{PrioritasTinjauan} pada periode 2025/2026 serta sekolah negeri pada jenjang yang sama, lalu menyaring 20 sekolah bermurid terbanyak (\texttt{ORDER BY s.murid DESC LIMIT 20}), seperti pada Q8.
+\item \path{MERGE (s)-[r:SEKOLAH_TERPADAT_DI]->(w)} membentuk relasi langsung dari node \texttt{Sekolah} ke \texttt{KabupatenKota} secara idempoten (aman dijalankan ulang tanpa duplikasi).
+\item \path{SET r.jumlahMurid = s.murid, r.jenjang = s.jenjang} menyimpan jumlah murid dan jenjang sebagai properti pada relasi tersebut.
+\item \texttt{RETURN} menampilkan hasil dalam bentuk tabel lengkap (termasuk nama relasi dan \texttt{r.jumlahMurid}). Untuk menampilkan bentuk grafnya di Neo4j Browser, relasi yang terbentuk dapat dipanggil dengan \path{MATCH (s:Sekolah)-[r:SEKOLAH_TERPADAT_DI]->(w:KabupatenKota) RETURN s, r, w;}.
+\end{enumerate}
+Hasilnya, 20 sekolah negeri terpadat (dari SMKN 1 Boyolangu dengan 2.583 murid hingga SMKN 1 Banyuwangi dengan 2.209 murid) terhubung langsung ke kabupaten/kota prioritasnya melalui 20 relasi \texttt{SEKOLAH\_TERPADAT\_DI} beserta 40 properti relasi tersimpan (\texttt{jumlahMurid} dan \texttt{jenjang}). Pengetahuan baru ini dapat langsung ditelusuri lewat pola \path{(:Sekolah)-[:SEKOLAH_TERPADAT_DI]->(:KabupatenKota)} tanpa harus melewati node perantara \texttt{ProfilLayanan}, serta dapat dipakai kembali oleh kueri lain.
+\gambar{kueri-09.png}{0.95}{Hasil kueri relasi \texttt{SEKOLAH\_TERPADAT\_DI} di web aplikasi (10 sekolah teratas dari 20; label ``Neo4j $\cdot$ Cypher'')}
 
 % =====================================================================
 \section{Lampiran: Kode Sumber, Dump Graph, dan Cara Menjalankan}
