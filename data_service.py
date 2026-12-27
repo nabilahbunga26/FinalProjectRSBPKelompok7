@@ -556,6 +556,121 @@ def crowded_public_school_relations_in_priority_regions(frame: pd.DataFrame) -> 
     }
 
 
+def sma_schools_above_province_average(frame: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any]]:
+    """Fallback Pandas untuk kueri 10; logika sama dengan Cypher di query_service.QUERY_CODE[10]."""
+    title = "Sekolah SMA dengan murid di atas rerata tertimbang provinsi"
+    selected, benchmarks = classify_profiles(frame, "SMA")
+    benchmark = float(benchmarks.get("murid_per_sekolah", 0.0))
+    schools = pd.DataFrame(school_rows())
+    columns = [
+        "nama_sekolah", "npsn", "status_sekolah", "akreditasi", "nama_wilayah",
+        "jumlah_murid_sekolah", "murid_per_sekolah_wilayah",
+        "rerata_provinsi_murid_per_sekolah", "selisih_dari_rerata", "selisih_persen",
+    ]
+    if schools.empty or selected.empty:
+        return pd.DataFrame(columns=columns), {
+            "title": title,
+            "insight": "Data sekolah GeoPortal atau profil SMA tidak tersedia.",
+            "benchmarks": benchmarks,
+            "unavailable": True,
+        }
+    region_ratio = selected[selected["jumlah_sekolah_total"] > 0].set_index("kode_wilayah")["murid_per_sekolah"]
+    sma = schools[schools["jenjang"] == "SMA"].copy()
+    sma = sma[sma["murid"] > benchmark].copy()
+    sma["murid_per_sekolah_wilayah"] = sma["kode_wilayah"].map(region_ratio)
+    sma["rerata_provinsi_murid_per_sekolah"] = benchmark
+    sma["selisih_dari_rerata"] = sma["murid"] - benchmark
+    sma["selisih_persen"] = (
+        100.0 * sma["selisih_dari_rerata"] / benchmark if benchmark else 0.0
+    )
+    sma = sma.rename(columns={"nama": "nama_sekolah", "status": "status_sekolah", "murid": "jumlah_murid_sekolah"})
+    sma = sma.sort_values(
+        ["jumlah_murid_sekolah", "nama_wilayah", "nama_sekolah"],
+        ascending=[False, True, True],
+    )
+    records = []
+    for row in sma[columns].to_dict(orient="records"):
+        cleaned = {}
+        for key, value in row.items():
+            if pd.isna(value):
+                cleaned[key] = None
+            elif key == "jumlah_murid_sekolah":
+                cleaned[key] = int(value)
+            elif isinstance(value, np.generic):
+                cleaned[key] = value.item()
+            else:
+                cleaned[key] = value
+        records.append(cleaned)
+    return pd.DataFrame(records), {
+        "title": title,
+        "insight": "Pengembangan dari Q1 (demo dosen Nabilah): menelusuri setiap node SekolahSMA dengan jumlah murid di atas rerata tertimbang provinsi SMA, lengkap dengan kabupaten/kota, status, akreditasi, dan rasio murid per sekolah di wilayahnya.",
+        "benchmarks": benchmarks,
+    }
+
+
+def region_dominance_relations() -> tuple[pd.DataFrame, dict[str, Any]]:
+    """Fallback Pandas untuk kueri 11; logika sama dengan Cypher di query_service.QUERY_CODE[11]."""
+    title = "Relasi dominasi SMA/SMK tiap kabupaten/kota"
+    schools = pd.DataFrame(school_rows())
+    if schools.empty:
+        return pd.DataFrame(), {"title": title, "insight": "Data sekolah GeoPortal tidak tersedia.", "benchmarks": {}, "unavailable": True}
+    schools["bintang"] = pd.to_numeric(schools["bintang"], errors="coerce")
+    sma = schools[schools["jenjang"] == "SMA"].groupby("nama_wilayah")["murid"].sum()
+    smk = schools[schools["jenjang"] == "SMK"].groupby("nama_wilayah")["murid"].sum()
+    bintang_smk = schools[schools["jenjang"] == "SMK"].groupby("nama_wilayah")["bintang"].mean()
+    regions = pd.DataFrame({"murid_sma": sma, "murid_smk": smk, "rata_bintang_smk": bintang_smk})
+    regions[["murid_sma", "murid_smk"]] = regions[["murid_sma", "murid_smk"]].fillna(0).astype(int)
+    regions = regions[regions["murid_sma"] > 0].reset_index().rename(columns={"index": "nama_wilayah"})
+    province_ratio = regions["murid_smk"].sum() / regions["murid_sma"].sum()
+    regions["rasio_smk_per_sma"] = regions["murid_smk"] / regions["murid_sma"]
+    regions["rasio_provinsi"] = province_ratio
+    regions["selisih_mutlak"] = (regions["rasio_smk_per_sma"] - province_ratio).abs()
+    regions["arah"] = regions["rasio_smk_per_sma"].apply(lambda value: "SMK dominan" if value > province_ratio else "SMA dominan")
+    regions["relasi"] = "MEMILIKI_DOMINASI"
+    regions = regions.sort_values("selisih_mutlak", ascending=False)
+    columns = [
+        "nama_wilayah", "relasi", "arah", "murid_sma", "murid_smk",
+        "rasio_smk_per_sma", "rasio_provinsi", "selisih_mutlak", "rata_bintang_smk",
+    ]
+    return pd.DataFrame(regions[columns].fillna(0).to_dict(orient="records")), {
+        "title": title,
+        "insight": "Pengembangan dari Q4 (demo dosen Jeihan): menghubungkan seluruh 38 kabupaten/kota langsung ke node KategoriDominasi (SMK dominan atau SMA dominan) via relasi MEMILIKI_DOMINASI dengan properti rasio dan selisih terhadap provinsi.",
+        "benchmarks": {"rasio_provinsi": float(province_ratio)},
+    }
+
+
+def priority_profiles_with_benchmark(frame: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any]]:
+    """Fallback Pandas untuk kueri 12; logika sama dengan Cypher di query_service.QUERY_CODE[12]."""
+    title = "Profil prioritas tinjauan SMA & SMK beserta acuan"
+    if frame.empty or not (frame["jumlah_guru_negeri"].fillna(0) + frame["jumlah_guru_swasta"].fillna(0)).gt(0).any():
+        return pd.DataFrame(), {
+            "title": title,
+            "insight": "Klasifikasi Prioritas tinjauan memerlukan data jumlah guru dari Data Induk PTK Kemendikdasmen.",
+            "benchmarks": {},
+            "unavailable": True,
+        }
+    priority_frames = []
+    for lv in ("SMA", "SMK"):
+        classified, benchmarks = classify_profiles(frame, lv)
+        rows = classified[classified["kategori"] == "Prioritas tinjauan"].copy()
+        if not rows.empty:
+            rows["nilai_acuan_murid_per_sekolah"] = float(benchmarks.get("murid_per_sekolah", 0.0))
+            priority_frames.append(rows)
+    columns = ["nama_wilayah", "jenjang", "murid_per_sekolah", "nilai_acuan_murid_per_sekolah", "alasan"]
+    if not priority_frames:
+        return pd.DataFrame(columns=columns), {
+            "title": title,
+            "insight": "Tidak ada profil berstatus Prioritas tinjauan pada data aktif.",
+            "benchmarks": {},
+        }
+    combined = pd.concat(priority_frames, ignore_index=True).sort_values("murid_per_sekolah", ascending=False)
+    return pd.DataFrame(combined[columns].fillna(0).to_dict(orient="records")), {
+        "title": title,
+        "insight": "Kueri tambahan Klaster C (demo dosen Angela): menampilkan seluruh profil kabupaten/kota pada jenjang SMA dan SMK berstatus Prioritas tinjauan beserta nilai murid per sekolah, acuan tertimbang provinsi masing-masing jenjang, dan indikator pemicunya.",
+        "benchmarks": {},
+    }
+
+
 def query_results(frame: pd.DataFrame, level: str, query_id: int) -> tuple[pd.DataFrame, dict[str, Any]]:
     if query_id == 3:
         return teacher_load_with_context(frame)
@@ -569,6 +684,12 @@ def query_results(frame: pd.DataFrame, level: str, query_id: int) -> tuple[pd.Da
         return crowded_public_schools_in_priority_regions(frame)
     if query_id == 9:
         return crowded_public_school_relations_in_priority_regions(frame)
+    if query_id == 10:
+        return sma_schools_above_province_average(frame)
+    if query_id == 11:
+        return region_dominance_relations()
+    if query_id == 12:
+        return priority_profiles_with_benchmark(frame)
     selected, benchmarks = classify_profiles(frame, level)
     if query_id == 1:
         metric = "murid_per_sekolah"
@@ -627,9 +748,9 @@ def query_results(frame: pd.DataFrame, level: str, query_id: int) -> tuple[pd.Da
             }
         selected["nilai_acuan_murid_per_sekolah"] = benchmarks["murid_per_sekolah"]
         selected["nilai_acuan_murid_per_guru"] = benchmarks["murid_per_guru"]
-        selected = selected.sort_values(["kategori", "murid_per_sekolah"], ascending=[True, False])
+        selected = selected.sort_values("murid_per_sekolah", ascending=False)
         insight = "Prioritas tinjauan berarti kedua rasio melampaui rasio provinsi tertimbang; kategori ini bukan standar resmi."
-        columns = ["nama_wilayah", "murid_per_sekolah", "nilai_acuan_murid_per_sekolah", "murid_per_guru", "nilai_acuan_murid_per_guru", "kategori", "alasan", "sumber"]
+        columns = ["nama_wilayah", "murid_per_sekolah", "nilai_acuan_murid_per_sekolah", "murid_per_guru", "nilai_acuan_murid_per_guru", "alasan", "kategori", "sumber", "url_sumber"]
     else:
         selected["porsi_sekolah_negeri_pct"] = selected.apply(
             lambda row: 100 * row["jumlah_sekolah_negeri"] / row["jumlah_sekolah_total"] if row["jumlah_sekolah_total"] else 0,

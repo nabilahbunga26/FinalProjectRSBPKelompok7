@@ -166,3 +166,74 @@ RETURN w.nama AS nama_wilayah,
        h.nilaiMuridPerSekolah AS murid_per_sekolah_wilayah,
        h.kategori AS kategori_penalaran
 ORDER BY murid DESC, nama_wilayah, nama_sekolah;
+
+// 10. Sekolah SMA dengan jumlah murid di atas rerata tertimbang provinsi (kueri tambahan Klaster A).
+// Pengembangan dari Q1 (demo dosen Nabilah): menampilkan nama sekolah SMA beserta kabupaten/kota, status, akreditasi, murid sekolah, dan rasio wilayah.
+MATCH (w:KabupatenKota)-[:MEMILIKI_PROFIL]->(p:ProfilLayanan {jenjang: 'SMA'})
+MATCH (p)-[:UNTUK_PERIODE]->(:PeriodeData {periode: $period})
+WHERE p.jumlahSekolahTotal > 0
+WITH collect({wilayah: w, profil: p}) AS rows,
+     sum(p.jumlahMuridTotal) AS totalMurid,
+     sum(p.jumlahSekolahTotal) AS totalSekolah
+WITH rows,
+     CASE WHEN totalSekolah = 0 THEN 0.0
+          ELSE toFloat(totalMurid) / totalSekolah END AS rerataProvinsi
+UNWIND rows AS row
+WITH row.wilayah AS w, row.profil AS p, rerataProvinsi,
+     toFloat(row.profil.jumlahMuridTotal) / row.profil.jumlahSekolahTotal AS muridPerSekolahWilayah
+MATCH (s:SekolahSMA)-[:BERADA_DI]->(w)
+WHERE s.murid > rerataProvinsi
+RETURN s.nama AS nama_sekolah,
+       s.npsn AS npsn,
+       s.status AS status_sekolah,
+       s.akreditasi AS akreditasi,
+       w.nama AS nama_wilayah,
+       s.murid AS jumlah_murid_sekolah,
+       muridPerSekolahWilayah AS murid_per_sekolah_wilayah,
+       rerataProvinsi AS rerata_provinsi_murid_per_sekolah,
+       s.murid - rerataProvinsi AS selisih_dari_rerata,
+       CASE WHEN rerataProvinsi = 0 THEN 0.0
+            ELSE 100.0 * (s.murid - rerataProvinsi) / rerataProvinsi END AS selisih_persen
+ORDER BY s.murid DESC, w.nama ASC, s.nama ASC;
+
+// 11. Relasi dominasi SMA/SMK tiap kabupaten/kota (kueri tambahan Klaster B — demo dosen Jeihan).
+// Menghubungkan 38 kabupaten/kota langsung ke node KategoriDominasi (SMK dominan / SMA dominan) melalui relasi MEMILIKI_DOMINASI.
+MATCH (prov:Provinsi)<-[:BAGIAN_DARI]-(w:KabupatenKota)<-[:BERADA_DI]-(s:Sekolah)-[:BERJENJANG]->(j:Jenjang)
+WITH prov, w,
+     sum(CASE j.kode WHEN 'SMK' THEN s.murid ELSE 0 END) AS murid_smk,
+     sum(CASE j.kode WHEN 'SMA' THEN s.murid ELSE 0 END) AS murid_sma,
+     avg(CASE WHEN j.kode = 'SMK' THEN s.bintang END) AS rata_bintang_smk
+WITH prov, collect({w: w, smk: murid_smk, sma: murid_sma, bintang: rata_bintang_smk}) AS rows,
+     toFloat(sum(murid_smk)) / sum(murid_sma) AS rasioProv
+UNWIND rows AS r
+WITH r.w AS w, r, rasioProv, toFloat(r.smk) / r.sma AS rasio
+WITH w, r, rasioProv, rasio,
+     abs(rasio - rasioProv) AS selisih_mutlak,
+     CASE WHEN rasio > rasioProv THEN 'SMK dominan' ELSE 'SMA dominan' END AS arah
+MERGE (dom:KategoriDominasi {nama: arah})
+MERGE (w)-[rel:MEMILIKI_DOMINASI]->(dom)
+SET rel.rasio_smk_per_sma = rasio,
+    rel.rasio_provinsi = rasioProv,
+    rel.selisih_mutlak = selisih_mutlak,
+    rel.rata_bintang_smk = r.bintang
+RETURN w.nama AS nama_wilayah,
+       type(rel) AS relasi,
+       dom.nama AS arah,
+       r.sma AS murid_sma,
+       r.smk AS murid_smk,
+       round(rel.rasio_smk_per_sma, 3) AS rasio_smk_per_sma,
+       round(rel.rasio_provinsi, 3) AS rasio_provinsi,
+       round(rel.selisih_mutlak, 3) AS selisih_mutlak,
+       round(rel.rata_bintang_smk, 2) AS rata_bintang_smk
+ORDER BY selisih_mutlak DESC;
+
+// 12. Profil prioritas tinjauan SMA & SMK beserta acuan provinsi (kueri tambahan Klaster C — demo dosen Angela).
+// Menampilkan seluruh profil kabupaten/kota SMA dan SMK berstatus Prioritas tinjauan beserta nilai murid per sekolah, acuan, dan indikator pemicu.
+MATCH (w:KabupatenKota)-[:MEMILIKI_PROFIL]->(p:ProfilLayanan)-[:DIKLASIFIKASIKAN_SEBAGAI]->(h:PrioritasTinjauan)
+MATCH (p)-[:UNTUK_JENJANG]->(j:Jenjang)
+RETURN w.nama AS nama_wilayah,
+       j.kode AS jenjang,
+       round(h.nilaiMuridPerSekolah, 2) AS murid_per_sekolah,
+       round(h.nilaiAcuanMuridPerSekolah, 2) AS nilai_acuan_murid_per_sekolah,
+       h.indikatorPemicu AS alasan
+ORDER BY murid_per_sekolah DESC;

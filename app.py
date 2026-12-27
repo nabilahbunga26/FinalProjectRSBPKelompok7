@@ -80,6 +80,9 @@ QUERY_SPECS = [
     (7, "D", "Ketergantungan swasta dan mutunya", "Wilayah mana yang paling bergantung pada sekolah swasta, dan bagaimana mutu sekolah swastanya?", "Traversal Provinsi <-[:BAGIAN_DARI]- KabupatenKota <-[:BERADA_DI]- Sekolah; porsi murid/sekolah swasta, jumlah & porsi swasta mutu rendah (Bintang 1–2 atau akreditasi C/belum/tidak), serta rata-rata bintang swasta", "SMA+SMK digabung; urutkan porsi murid swasta menurun."),
     (8, "D", "Sekolah negeri terpadat di wilayah prioritas", "Di wilayah Prioritas tinjauan, SMA/SMK negeri mana yang muridnya paling banyak?", "Traversal KabupatenKota -[:MEMILIKI_PROFIL]-> ProfilLayanan -[:DIKLASIFIKASIKAN_SEBAGAI]-> PrioritasTinjauan dan Sekolah {status:'Negeri'} -[:BERADA_DI]-> KabupatenKota sesuai jenjang profil", "Sekolah negeri pada wilayah & jenjang berstatus Prioritas tinjauan; 20 sekolah dengan murid terbanyak."),
     (9, "D", "Relasi sekolah terpadat ke wilayah prioritas", "Bagaimana memetakan hubungan langsung 20 sekolah negeri terpadat ke wilayah Prioritas tinjauan dengan properti jumlah murid pada relasinya?", "MERGE (s:Sekolah)-[r:SEKOLAH_TERPADAT_DI {jumlahMurid: s.murid}]->(w:KabupatenKota) dari 20 sekolah negeri terpadat di wilayah & jenjang Prioritas tinjauan", "Kueri tambahan Klaster D (demo dosen); membentuk relasi langsung SEKOLAH_TERPADAT_DI berproperti jumlahMurid antara Sekolah dan KabupatenKota."),
+    (10, "A", "Sekolah SMA di atas rerata provinsi", "Sekolah SMA mana saja yang jumlah muridnya lebih tinggi daripada rerata tertimbang murid per sekolah SMA Provinsi Jawa Timur?", "Traversal KabupatenKota -[:MEMILIKI_PROFIL]-> ProfilLayanan (SMA) untuk acuan provinsi, lalu SekolahSMA -[:BERADA_DI]-> KabupatenKota dengan s.murid > rerata provinsi", "Kueri tambahan Klaster A (demo dosen Nabilah); menampilkan nama sekolah, kabupaten/kota, status, akreditasi, jumlah murid, dan rasio wilayah."),
+    (11, "B", "Relasi dominasi SMA/SMK tiap kabupaten/kota", "Bagaimana memetakan hubungan langsung 38 kabupaten/kota ke kategori dominasi (SMK dominan atau SMA dominan) dibanding rasio provinsi?", "MERGE (w:KabupatenKota)-[rel:MEMILIKI_DOMINASI]->(dom:KategoriDominasi) berdasarkan perbandingan rasio murid SMK:SMA terhadap rasio provinsi", "Kueri tambahan Klaster B (demo dosen Jeihan); menampilkan seluruh 38 kabupaten/kota dengan relasi dominasi dan selisih mutlaknya."),
+    (12, "C", "Profil prioritas tinjauan SMA & SMK beserta acuan", "Profil kabupaten/kota mana saja pada jenjang SMA dan SMK yang berstatus Prioritas tinjauan beserta nilai acuan provinsi dan indikator pemicunya?", "Traversal KabupatenKota -[:MEMILIKI_PROFIL]-> ProfilLayanan -[:DIKLASIFIKASIKAN_SEBAGAI]-> PrioritasTinjauan serta [:UNTUK_JENJANG]-> Jenjang", "Kueri tambahan Klaster C (demo dosen Angela); menggabungkan profil SMA dan SMK berstatus Prioritas tinjauan."),
 ]
 
 QUERY_COLUMN_LABELS = {
@@ -107,7 +110,8 @@ QUERY_COLUMN_LABELS = {
     "murid_per_1000_penduduk": "Murid per 1.000 penduduk", "tahun_penduduk": "Tahun penduduk",
     "sumber": "Sumber data", "url_sumber": "Rujukan", "sumber_penduduk": "Sumber penduduk",
     "url_sumber_penduduk": "Rujukan penduduk", "murid_per_sekolah_wilayah": "Murid per sekolah wilayah",
-    "relasi": "Relasi",
+    "relasi": "Relasi", "status_sekolah": "Status", "jumlah_murid_sekolah": "Murid sekolah",
+    "nilai_acuan_murid_per_sekolah": "Acuan provinsi", "alasan": "Indikator pemicu",
 }
 
 
@@ -359,7 +363,7 @@ def queries():
     if query_id not in range(1, len(QUERY_SPECS) + 1):
         query_id = 1
     spec = QUERY_SPECS[query_id - 1]
-    level = "SMA" if query_id in (1, 3, 5, 7) else "SMK"
+    level = "SMA" if query_id in (1, 3, 5, 7, 10, 12) else "SMK"
     if query_id == 5:
         requested_level = request.args.get("jenjang", "SMA").upper()
         if requested_level in ("SMA", "SMK"):
