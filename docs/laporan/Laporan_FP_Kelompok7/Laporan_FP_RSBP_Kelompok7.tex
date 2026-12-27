@@ -221,20 +221,6 @@ Data mentah hanya berisi jumlah murid dan sekolah per wilayah. Kueri ini menamba
 Rerata provinsi adalah 366,0 murid per sekolah SMA. Kabupaten Kediri berada paling atas dengan 652,6 murid per sekolah (78,3\% di atas rerata), disusul Kabupaten Madiun (637,2) dan Kabupaten Nganjuk (633,5). Sebaliknya, Kabupaten Sampang (153,4) dan Kabupaten Pamekasan (168,1) berada lebih dari 50\% di bawah rerata.
 \gambar{kueri-01.png}{0.95}{Hasil Q1 di web aplikasi (10 wilayah teratas dari 38; label ``Neo4j $\cdot$ Cypher'')}
 
-\subsubsection{Q1 Tambahan: Sekolah SMA dengan jumlah murid di atas rerata tertimbang provinsi}
-\textbf{Pertanyaan:} Sekolah SMA mana saja yang jumlah muridnya lebih tinggi daripada rerata tertimbang murid per sekolah SMA Provinsi Jawa Timur?\\
-\textbf{Insight:} menelusuri langsung dari tingkat wilayah ke satuan pendidikan (\texttt{SekolahSMA}) untuk melihat sekolah spesifik yang melampaui rata-rata kapasitas provinsi, lengkap dengan kabupaten/kota lokasinya, status, akreditasi, jumlah murid, dan konteks rerata murid per sekolah di wilayahnya.
-
-Kueri ini merupakan pengembangan langsung dari Q1 atas masukan dosen agar hasil tidak berhenti di agregasi tingkat kabupaten/kota, melainkan menampilkan nama sekolah satu per satu beserta kabupaten/kota tempat sekolah berada.
-\lstinputlisting[basicstyle=\ttfamily\scriptsize,caption={Cypher Q1 Tambahan: sekolah SMA dengan murid di atas rerata tertimbang provinsi}]{cypher/q01_tambahan_nabilah.cypher}
-\begin{enumerate}
-\item Kueri menelusuri \path{(:KabupatenKota)-[:MEMILIKI_PROFIL]->(:ProfilLayanan)} untuk jenjang SMA pada periode aktif (\texttt{\$period}) dengan pengaman \texttt{jumlahSekolahTotal > 0}.
-\item \texttt{collect} dan \texttt{sum} menghitung rerata tertimbang provinsi (\texttt{totalMurid / totalSekolah}) tanpa menyusutkan daftar 38 wilayah.
-\item \texttt{UNWIND} membuka kembali setiap wilayah untuk menghitung \texttt{muridPerSekolahWilayah}, lalu menelusuri \path{(:SekolahSMA)-[:BERADA_DI]->(w)} dan menyaring hanya sekolah dengan \texttt{s.murid > rerataProvinsi}.
-\item Hasil menampilkan nama sekolah, NPSN, status, akreditasi, nama kabupaten/kota, jumlah murid sekolah, rasio murid per sekolah wilayah, rerata provinsi, serta selisih absolut dan persen, diurutkan dari jumlah murid terbanyak.
-\end{enumerate}
-Dari 1.509 SMA di Jawa Timur, sebanyak \textbf{485 SMA (32,1\%)} memiliki jumlah murid di atas rerata tertimbang provinsi (366,0 murid per sekolah). Lima sekolah terpadat adalah \textbf{SMAS AN NUR BULULAWANG} (Kabupaten Malang, 2.267 murid), \textbf{SMA BUDI UTOMO PERAK} (Kabupaten Jombang, 2.004 murid), \textbf{SMA IBRAHIMY 2 SUKOREJO} (Kabupaten Situbondo, 1.893 murid), \textbf{SMA IBRAHIMY 1 SUKOREJO} (Kabupaten Situbondo, 1.487 murid), dan \textbf{SMAS WACHID HASYIM 2} (Kabupaten Sidoarjo, 1.449 murid).
-
 \subsubsection{Q2: Murid SMA+SMK per 1.000 penduduk}
 \textbf{Pertanyaan:} Wilayah mana yang jumlah murid SMA+SMK per 1.000 penduduknya paling rendah?\\
 \textbf{Insight:} menemukan wilayah yang daya tampungnya mungkin kurang.
@@ -250,7 +236,15 @@ Rata-rata provinsi adalah 32,0 murid SMA+SMK per 1.000 penduduk. Nilai terendah 
 \gambar{kueri-02.png}{0.95}{Hasil Q2 di web aplikasi (10 wilayah terendah dari 38; label ``Neo4j $\cdot$ Cypher'')}
 
 \subsubsection{Demo RSBP bersama Dosen}
-% diisi Nabilah setelah demo
+Saat demo, Q1 dan Q2 dipresentasikan bersama dosen, lalu dosen meminta kueri pengembangan dari Q1 yang tidak berhenti di agregasi tingkat kabupaten/kota, melainkan menampilkan \textbf{nama sekolah SMA} satu per satu yang jumlah muridnya lebih tinggi daripada rerata tertimbang murid per sekolah SMA Provinsi Jawa Timur, lengkap dengan kabupaten/kota lokasinya, status, akreditasi, jumlah murid sekolah, rasio murid per sekolah di wilayahnya, rerata provinsi, serta selisihnya.
+\lstinputlisting[basicstyle=\ttfamily\scriptsize,caption={Kueri tambahan demo dosen (Nabilah): sekolah SMA dengan murid di atas rerata tertimbang provinsi}]{cypher/q01_tambahan_nabilah.cypher}
+\begin{enumerate}
+\item Kueri menelusuri \path{(:KabupatenKota)-[:MEMILIKI_PROFIL]->(:ProfilLayanan)} untuk jenjang SMA pada periode aktif (\texttt{\$period}) dengan pengaman \texttt{jumlahSekolahTotal > 0}.
+\item \texttt{collect} dan \texttt{sum} menghitung rerata tertimbang provinsi (\texttt{totalMurid / totalSekolah}) tanpa menyusutkan daftar 38 wilayah.
+\item \texttt{UNWIND} membuka kembali setiap wilayah untuk menghitung \texttt{muridPerSekolahWilayah}, lalu menelusuri \path{(:SekolahSMA)-[:BERADA_DI]->(w)} dan menyaring hanya sekolah dengan \texttt{s.murid > rerataProvinsi}.
+\item Hasil menampilkan nama sekolah, NPSN, status, akreditasi, nama kabupaten/kota, jumlah murid sekolah, rasio murid per sekolah wilayah, rerata provinsi, serta selisih absolut dan persen, diurutkan dari jumlah murid terbanyak.
+\end{enumerate}
+Dari 1.509 SMA di Jawa Timur, sebanyak \textbf{485 SMA (32,1\%)} memiliki jumlah murid di atas rerata tertimbang provinsi (366,0 murid per sekolah). Lima sekolah terpadat adalah \textbf{SMAS AN NUR BULULAWANG} (Kabupaten Malang, 2.267 murid), \textbf{SMA BUDI UTOMO PERAK} (Kabupaten Jombang, 2.004 murid), \textbf{SMA IBRAHIMY 2 SUKOREJO} (Kabupaten Situbondo, 1.893 murid), \textbf{SMA IBRAHIMY 1 SUKOREJO} (Kabupaten Situbondo, 1.487 murid), dan \textbf{SMAS WACHID HASYIM 2} (Kabupaten Sidoarjo, 1.449 murid).
 
 % ---------------------------------------------------------------------
 \subsection{Jeihan Shawmy Prasetya (Klaster B)}
