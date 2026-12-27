@@ -8,7 +8,7 @@
 \usepackage{lmodern}
 \usepackage{fancyhdr,graphicx,float,longtable,array,booktabs,ragged2e,indentfirst,titlesec,xcolor,listings,tabularx,upquote}
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
-\usepackage[hidelinks]{hyperref}
+\usepackage[colorlinks=true,urlcolor=blue,linkcolor=black,citecolor=black]{hyperref}
 \usepackage{xurl}
 \setlength{\emergencystretch}{3em}
 \graphicspath{{images/}}
@@ -29,13 +29,15 @@
 {\LARGE\textbf{Laporan Final Project}}\\[.3cm]
 {\Large\textbf{Representasi Sistem Berbasis Pengetahuan (RSBP) 2026}}\\[1cm]
 {\large\textbf{EduGraph Jatim: Sistem Pendukung Analisis Prioritas Pemerataan Layanan Pendidikan SMA dan SMK di Provinsi Jawa Timur Berbasis Knowledge Graph}}\\[1cm]
+{\normalsize\textbf{Website aplikasi: }\url{https://edugraphjatim.vercel.app}}\\[.15cm]
+{\normalsize\textbf{Repository GitHub: }\url{https://github.com/nabilahbunga26/FinalProjectRSBPKelompok7}}\\[.7cm]
 \includegraphics[width=0.42\textwidth]{logo_its.png}\\[1cm]
 {\large\textbf{Kelompok 7}}\\[.4cm]
 \begin{tabular}{ll}
+Nabilah Bunga Sulistia & 5025241073\\
 Callista Fidelya Roba Gultom & 5025241086\\
 Jeihan Shawmy Prasetya & 5025241132\\
 Angela Vania Sugiyono & 5025241226\\
-Nabilah Bunga Sulistia & 5025241073\\
 \end{tabular}
 \vfill{\large Departemen Informatika}\\[.2cm]
 {\large Institut Teknologi Sepuluh Nopember}\\[.5cm]
@@ -84,7 +86,7 @@ Callista Fidelya Roba Gultom & 5025241086 & D (Q7--Q8) & Data: mengumpulkan data
 % =====================================================================
 \section{Deskripsi Sistem}
 \subsection{Gambaran Umum}
-EduGraph Jatim adalah aplikasi web berbasis Flask yang membaca data dari Neo4j melalui Neo4j Python Driver dan menampilkan hasil kueri Cypher. Bila Neo4j tidak terhubung, aplikasi menghitung hasil yang sama dengan Pandas agar tetap dapat dipakai.
+EduGraph Jatim adalah aplikasi web berbasis Flask yang membaca data dari Neo4j melalui Neo4j Python Driver dan menampilkan hasil kueri Cypher. Bila Neo4j tidak terhubung, aplikasi menghitung hasil yang sama dengan Pandas agar tetap dapat dipakai. Domain produksi yang dapat dibuka adalah \url{https://edugraphjatim.vercel.app}. Saat tangkapan layar produksi diambil pada 14 Desember 2026, halaman Kueri Vital menampilkan mode Pandas dan halaman Knowledge Graph menyatakan skema siap diimpor. Dengan demikian, deployment saat dokumentasi belum menunjukkan koneksi aktif ke Neo4j; hasil Q1--Q8 yang disertakan pada bagian berikutnya merujuk pada dokumentasi eksekusi Neo4j Aura dan CSV hasil yang tersimpan di repositori.
 
 \subsection{Cara Kerja}
 \begin{enumerate}
@@ -110,8 +112,7 @@ EduGraph Jatim adalah aplikasi web berbasis Flask yang membaca data dari Neo4j m
 \subsection{Teknologi}
 Python, Flask, Jinja2, HTML/CSS/Bootstrap, Chart.js, Leaflet, Pandas, Neo4j (Cypher, Neo4j Python Driver).
 
-\gambar{web-beranda.png}{0.95}{Halaman utama EduGraph Jatim: pencarian wilayah dan jenjang, serta ringkasan provinsi (38 kab/kota, 3.683 sekolah, 1.355.055 murid)}
-\gambar{web-dashboard.png}{0.95}{Dashboard jenjang SMA: filter jenjang, status, indikator, dan wilayah, kartu ringkasan, serta perbandingan SMA dan SMK}
+Website produksi dapat dibuka di \url{https://edugraphjatim.vercel.app}. Tangkapan layar untuk semua halaman utama ada pada lampiran setelah daftar pustaka. Peta sekolah merupakan panel Dashboard dan dapat dibuka melalui navigasi \textit{Peta \& Google Maps} atau tombol \textit{Peta Sekolah}.
 
 % =====================================================================
 \section{Kajian Tren}
@@ -219,6 +220,20 @@ Data mentah hanya berisi jumlah murid dan sekolah per wilayah. Kueri ini menamba
 \end{enumerate}
 Rerata provinsi adalah 366,0 murid per sekolah SMA. Kabupaten Kediri berada paling atas dengan 652,6 murid per sekolah (78,3\% di atas rerata), disusul Kabupaten Madiun (637,2) dan Kabupaten Nganjuk (633,5). Sebaliknya, Kabupaten Sampang (153,4) dan Kabupaten Pamekasan (168,1) berada lebih dari 50\% di bawah rerata.
 \gambar{kueri-01.png}{0.95}{Hasil Q1 di web aplikasi (10 wilayah teratas dari 38; label ``Neo4j $\cdot$ Cypher'')}
+
+\subsubsection{Q1 Tambahan: Sekolah SMA dengan jumlah murid di atas rerata tertimbang provinsi}
+\textbf{Pertanyaan:} Sekolah SMA mana saja yang jumlah muridnya lebih tinggi daripada rerata tertimbang murid per sekolah SMA Provinsi Jawa Timur?\\
+\textbf{Insight:} menelusuri langsung dari tingkat wilayah ke satuan pendidikan (\texttt{SekolahSMA}) untuk melihat sekolah spesifik yang melampaui rata-rata kapasitas provinsi, lengkap dengan kabupaten/kota lokasinya, status, akreditasi, jumlah murid, dan konteks rerata murid per sekolah di wilayahnya.
+
+Kueri ini merupakan pengembangan langsung dari Q1 atas masukan dosen agar hasil tidak berhenti di agregasi tingkat kabupaten/kota, melainkan menampilkan nama sekolah satu per satu beserta kabupaten/kota tempat sekolah berada.
+\lstinputlisting[basicstyle=\ttfamily\scriptsize,caption={Cypher Q1 Tambahan: sekolah SMA dengan murid di atas rerata tertimbang provinsi}]{cypher/q01_tambahan_nabilah.cypher}
+\begin{enumerate}
+\item Kueri menelusuri \path{(:KabupatenKota)-[:MEMILIKI_PROFIL]->(:ProfilLayanan)} untuk jenjang SMA pada periode aktif (\texttt{\$period}) dengan pengaman \texttt{jumlahSekolahTotal > 0}.
+\item \texttt{collect} dan \texttt{sum} menghitung rerata tertimbang provinsi (\texttt{totalMurid / totalSekolah}) tanpa menyusutkan daftar 38 wilayah.
+\item \texttt{UNWIND} membuka kembali setiap wilayah untuk menghitung \texttt{muridPerSekolahWilayah}, lalu menelusuri \path{(:SekolahSMA)-[:BERADA_DI]->(w)} dan menyaring hanya sekolah dengan \texttt{s.murid > rerataProvinsi}.
+\item Hasil menampilkan nama sekolah, NPSN, status, akreditasi, nama kabupaten/kota, jumlah murid sekolah, rasio murid per sekolah wilayah, rerata provinsi, serta selisih absolut dan persen, diurutkan dari jumlah murid terbanyak.
+\end{enumerate}
+Dari 1.509 SMA di Jawa Timur, sebanyak \textbf{485 SMA (32,1\%)} memiliki jumlah murid di atas rerata tertimbang provinsi (366,0 murid per sekolah). Lima sekolah terpadat adalah \textbf{SMAS AN NUR BULULAWANG} (Kabupaten Malang, 2.267 murid), \textbf{SMA BUDI UTOMO PERAK} (Kabupaten Jombang, 2.004 murid), \textbf{SMA IBRAHIMY 2 SUKOREJO} (Kabupaten Situbondo, 1.893 murid), \textbf{SMA IBRAHIMY 1 SUKOREJO} (Kabupaten Situbondo, 1.487 murid), dan \textbf{SMAS WACHID HASYIM 2} (Kabupaten Sidoarjo, 1.449 murid).
 
 \subsubsection{Q2: Murid SMA+SMK per 1.000 penduduk}
 \textbf{Pertanyaan:} Wilayah mana yang jumlah murid SMA+SMK per 1.000 penduduknya paling rendah?\\
@@ -385,4 +400,13 @@ Karena itu satu indikator saja tidak cukup untuk menentukan prioritas: wilayah y
 \bibitem{serderidis} Serderidis dkk. (2024). d2kg: An integrated ontology for knowledge graph-based representation of government decisions and acts. \textit{Semantic Web}, 15. \url{https://doi.org/10.3233/SW-243535}
 \bibitem{umri} Umri dkk. (2025). EduSearch: Web Pencarian Cerdas Berbasis Semantik untuk Mencari Data Seluruh Sekolah Formal di Kota Medan. \textit{Jurnal Minfo Polgan}, 13(2). \url{https://jurnal.polgan.ac.id/index.php/jmp/article/view/14597}
 \end{thebibliography}
+\clearpage
+\section*{Lampiran Tangkapan Layar Website Produksi}
+Seluruh tangkapan layar berikut diambil dari domain produksi \url{https://edugraphjatim.vercel.app} pada 14 Desember 2026. Saat tangkapan layar diambil, Kueri Vital menunjukkan mode Pandas dan halaman Knowledge Graph menyatakan skema siap diimpor; deployment belum menunjukkan koneksi aktif ke Neo4j.
+\gambar{live/web-beranda.png}{0.95}{Beranda produksi EduGraph Jatim}
+\gambar{live/web-dashboard-live.png}{0.95}{Dashboard layanan SMA dan pembanding provinsi}
+\gambar{live/web-studio-live.png}{0.95}{Studio kebijakan, simulator What-If, dan statistik riset}
+\gambar{live/web-policy-brief-live.png}{0.95}{Policy brief untuk Kabupaten Kediri}
+\gambar{live/web-kueri-vital-live.png}{0.95}{Halaman Kueri Vital dengan delapan pertanyaan}
+\gambar{live/web-knowledge-graph-live.png}{0.95}{Halaman Knowledge Graph dan status deployment}
 \end{document}
