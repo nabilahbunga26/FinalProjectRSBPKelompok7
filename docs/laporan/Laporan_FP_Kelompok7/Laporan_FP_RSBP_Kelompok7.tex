@@ -285,7 +285,19 @@ Rasio provinsi adalah 1,45 murid SMK untuk setiap murid SMA. Kabupaten Pacitan p
 \gambar{kueri-04.png}{0.95}{Hasil Q4 di web aplikasi (label ``Neo4j $\cdot$ Cypher'')}
 
 \subsubsection{Demo RSBP bersama Dosen}
-% diisi Jeihan setelah demo
+Saat demo, Q3 dan Q4 dijalankan langsung di Neo4j Browser dan di halaman \texttt{/kueri} aplikasi. Selain itu, dosen mengajukan pertanyaan lanjutan: bagaimana menghubungkan setiap wilayah secara langsung ke kategori \textit{SMA dominan} atau \textit{SMK dominan} dengan menyimpan selisih mutlak rasio pada relasinya?
+
+Pada Q4, kategori dominasi hanya berupa teks hasil \texttt{CASE} yang muncul di tabel, sehingga wilayah tidak terhubung langsung ke kategori tersebut. Kueri berikut menyimpan hasil itu ke dalam graph sebagai node \texttt{KategoriDominasi} dan relasi \texttt{MEMILIKI\_DOMINASI}. Nilai rasio dan selisih mutlak disimpan sebagai properti relasi.
+\lstinputlisting[basicstyle=\ttfamily\scriptsize,caption={Cypher relasi wilayah ke kategori dominasi jenjang}]{cypher/demo_dominasi_jeihan.cypher}
+\begin{enumerate}
+\item Kueri menelusuri \path{(:Sekolah)-[:BERADA_DI]->(:KabupatenKota)-[:BAGIAN_DARI]->(:Provinsi)} dan \path{(:Sekolah)-[:BERJENJANG]->(:Jenjang)}, lalu menjumlahkan murid SMK dan SMA per wilayah serta rata-rata bintang SMK, seperti pada Q4.
+\item \texttt{collect} dan \texttt{UNWIND} dipakai untuk menghitung rasio provinsi (total murid SMK / total murid SMA), lalu membuka kembali setiap wilayah beserta rasionya.
+\item Selisih mutlak dan arah dominasi (\textit{SMK dominan} atau \textit{SMA dominan}) dihitung untuk setiap wilayah.
+\item \texttt{MERGE} membuat tepat dua node \texttt{KategoriDominasi} yang unik, lalu menghubungkan setiap \texttt{KabupatenKota} ke salah satunya lewat relasi \texttt{MEMILIKI\_DOMINASI}.
+\item Properti \texttt{rasio\_smk\_per\_sma}, \texttt{rasio\_provinsi}, \texttt{selisih\_mutlak}, dan \texttt{rata\_bintang\_smk} disimpan pada relasi tersebut, dan \texttt{RETURN w, rel, dom} menampilkan graph hasilnya.
+\end{enumerate}
+Hasilnya, 38 kabupaten/kota terhubung langsung ke dua node kategori dominasi (38 baris hasil dan 152 properti relasi tersimpan, yaitu 4 properti untuk setiap wilayah). Wilayah tidak lagi dibaca dari kolom teks, tetapi dapat ditelusuri sebagai relasi, misalnya \path{(:KabupatenKota)-[:MEMILIKI_DOMINASI]->(:KategoriDominasi {nama: 'SMK dominan'})}. Pengetahuan baru ini dapat dipakai kembali oleh kueri lain.
+\gambar{demo-dominasi.png}{0.95}{Graph wilayah ke KategoriDominasi dijalankan di Neo4j Browser}
 
 % ---------------------------------------------------------------------
 \subsection{Angela Vania Sugiyono (Klaster C)}
