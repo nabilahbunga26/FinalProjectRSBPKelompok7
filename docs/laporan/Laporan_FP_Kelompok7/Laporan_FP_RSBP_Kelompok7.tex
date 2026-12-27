@@ -245,7 +245,7 @@ Saat demo, Q1 dan Q2 dipresentasikan bersama dosen, lalu dosen meminta kueri pen
 \item Hasil menampilkan nama sekolah, NPSN, status, akreditasi, nama kabupaten/kota, jumlah murid sekolah, rasio murid per sekolah wilayah, rerata provinsi, serta selisih absolut dan persen, diurutkan dari jumlah murid terbanyak.
 \end{enumerate}
 Dari 1.509 SMA di Jawa Timur, sebanyak \textbf{485 SMA (32,1\%)} memiliki jumlah murid di atas rerata tertimbang provinsi (366,0 murid per sekolah). Lima sekolah terpadat adalah \textbf{SMAS AN NUR BULULAWANG} (Kabupaten Malang, 2.267 murid), \textbf{SMA BUDI UTOMO PERAK} (Kabupaten Jombang, 2.004 murid), \textbf{SMA IBRAHIMY 2 SUKOREJO} (Kabupaten Situbondo, 1.893 murid), \textbf{SMA IBRAHIMY 1 SUKOREJO} (Kabupaten Situbondo, 1.487 murid), dan \textbf{SMAS WACHID HASYIM 2} (Kabupaten Sidoarjo, 1.449 murid).
-\gambar{kueri-10.png}{0.95}{Hasil kueri tambahan Nabilah (Kueri 10) di web aplikasi: sekolah SMA dengan murid di atas rerata tertimbang provinsi}
+\gambar{kueri-10.png}{0.95}{Hasil kueri tambahan Nabilah (Kueri 10) di web aplikasi: sekolah SMA dengan murid di atas rerata tertimbang provinsi (10 sekolah teratas dari 485)}
 
 % ---------------------------------------------------------------------
 \subsection{Jeihan Shawmy Prasetya (Klaster B)}
@@ -293,6 +293,7 @@ Pada Q4, kategori dominasi hanya berupa teks hasil \texttt{CASE} yang muncul di 
 \end{enumerate}
 Hasilnya, 38 kabupaten/kota terhubung langsung ke dua node kategori dominasi (38 baris hasil dan 152 properti relasi tersimpan, yaitu 4 properti untuk setiap wilayah). Wilayah tidak lagi dibaca dari kolom teks, tetapi dapat ditelusuri sebagai relasi, misalnya \path{(:KabupatenKota)-[:MEMILIKI_DOMINASI]->(:KategoriDominasi {nama: 'SMK dominan'})}. Pengetahuan baru ini dapat dipakai kembali oleh kueri lain.
 \gambar{demo-dominasi.png}{0.95}{Graph wilayah ke KategoriDominasi dijalankan di Neo4j Browser}
+\gambar{kueri-11.png}{0.95}{Hasil Kueri 11 (demo dosen Jeihan) di web aplikasi: relasi dominasi SMA/SMK (10 wilayah teratas dari 38)}
 
 % ---------------------------------------------------------------------
 \subsection{Angela Vania Sugiyono (Klaster C)}
@@ -338,6 +339,7 @@ ORDER BY murid_per_sekolah DESC
 \end{lstlisting}
 Hasilnya 43 profil berstatus Prioritas tinjauan (SMA dan SMK). Nilai acuan murid per sekolah adalah 366,0 untuk SMA dan 369,2 untuk SMK. Nilai SMA sama dengan acuan yang dihitung Q5, sehingga hasil aturan yang tersimpan cocok dengan perhitungan kueri.
 \gambar{neo4j-demo-prioritas.png}{0.95}{Kueri Wilayah ke PrioritasTinjauan dijalankan di Neo4j Browser (43 profil, 6 baris teratas terlihat)}
+\gambar{kueri-12.png}{0.95}{Hasil Kueri 12 (demo dosen Angela) di web aplikasi: profil prioritas tinjauan SMA dan SMK (10 profil teratas dari 43)}
 
 % ---------------------------------------------------------------------
 \subsection{Callista Fidelya Roba Gultom (Klaster D)}
